@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -23,6 +23,7 @@ from glist.db.models import (
     AreaOfInterest,
     ChangeZone,
     ResultTerritory,
+    RunStage,
 )
 from glist.scenarios.types import (
     analysis_type_label,
@@ -125,6 +126,28 @@ async def get_run(  # noqa: B008
     run = result.scalar_one_or_none()
     if run is None:
         raise HTTPException(status_code=404, detail="Запуск не найден")
+    stage_rows = (
+        await session.execute(
+            select(RunStage)
+            .where(RunStage.run_id == runId)  # type: ignore[arg-type]
+            .order_by(cast(Any, RunStage.seq))
+        )
+    ).scalars().all()
+    stages = [
+        {
+            "seq": stage.seq,
+            "attemptNo": stage.attempt_no,
+            "agent": stage.agent,
+            "stageCode": stage.stage_code,
+            "title": stage.title,
+            "description": stage.description,
+            "status": stage.status,
+            "startedAt": stage.started_at,
+            "finishedAt": stage.finished_at,
+            "details": stage.details or {},
+        }
+        for stage in stage_rows
+    ]
     return Run(
         id=run.id,
         queryId=run.query_id,
@@ -151,7 +174,7 @@ async def get_run(  # noqa: B008
         retentionUntil=run.retention_until,
         purgeNoticeAt=run.purge_notice_at,
         createdAt=run.created_at,
-        stages=[],
+        stages=stages,
         rejections=[],
     )
 

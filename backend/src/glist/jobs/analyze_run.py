@@ -18,6 +18,7 @@ from sqlalchemy import cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from glist.agents.graph import build_graph
+from glist.agents.stages import stage_recorder
 from glist.agents.state import AgentState
 from glist.db.models import (
     AnalysisResult,
@@ -85,6 +86,35 @@ def _rejection_reason(value: object) -> str:
     if reasons:
         return "; ".join(reasons)[:1000]
     return "Результат не прошёл проверку"
+
+
+def _attach_agent_timings(
+    graph_result: dict[str, Any], run_id: str
+) -> dict[str, Any]:
+    """Переносит измеренные длительности агентов в диагностику результата.
+
+    Длительности и число вызовов приходят из обёрток узлов графа
+    (``context["agent_timings_ms"]`` / ``context["agent_calls"]``). Они
+    попадают в ``sources_summary.diagnostics`` и журнал воркера, поэтому
+    время Validator и повторы Analyst видны без Langfuse.
+    """
+    context = _as_dict(graph_result.get("context"))
+    timings = _as_dict(context.get("agent_timings_ms"))
+    calls = _as_dict(context.get("agent_calls"))
+    if not timings:
+        return graph_result
+    diagnostics = _as_dict(context.get("analysis_diagnostics"))
+    diagnostics["agentTimingsMs"] = timings
+    diagnostics["agentCalls"] = calls
+    context["analysis_diagnostics"] = diagnostics
+    graph_result["context"] = context
+    logger.info(
+        "agent timings run_id=%s timings_ms=%s calls=%s",
+        run_id,
+        json.dumps(timings, ensure_ascii=False, sort_keys=True),
+        json.dumps(calls, ensure_ascii=False, sort_keys=True),
+    )
+    return graph_result
 
 
 async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
@@ -166,9 +196,12 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
         if analysis_type == AnalysisType.VEGETATION_CHANGE:
             # Базовый сценарий: прежний граф NDVI без изменений поведения.
             graph = build_graph()
-            graph_result: dict[str, Any] = await graph.ainvoke(initial_state)
+            with stage_recorder(run_uuid):
+                graph_result: dict[str, Any] = await graph.ainvoke(initial_state)
         else:
             graph_result = await _run_scenario_pipeline(analysis_type, initial_state)
+
+        graph_result = _attach_agent_timings(graph_result, run_id)
 
         validation = _as_dict(graph_result.get("validation"))
         passed = str(validation.get("outcome") or "failed") == "passed"

@@ -1,0 +1,12 @@
+{
+  "cases": 3,
+  "statuses": {
+    "завершён": 2,
+    "не прошёл проверку": 1
+  },
+  "wall_total_s": 252.9,
+  "wall_mean_s": 84.3,
+  "wall_max_s": 166.9,
+  "evaluation_dir_bytes": 183599970,
+  "raw_file_bytes": 128476
+}

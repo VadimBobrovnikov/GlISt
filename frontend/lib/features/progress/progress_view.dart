@@ -37,10 +37,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
   ApiClient? _client;
   Run? _run;
   String? _error;
-  double _progress = 0.05;
   bool _finished = false;
   Timer? _pollTimer;
-  Timer? _animTimer;
 
   @override
   void didChangeDependencies() {
@@ -49,18 +47,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (_pollTimer == null) {
       _pollTimer = Timer.periodic(const Duration(seconds: 2), (Timer timer) {
         unawaited(_poll());
-      });
-      _animTimer = Timer.periodic(const Duration(milliseconds: 450), (
-        Timer timer,
-      ) {
-        if (!mounted || _finished) {
-          return;
-        }
-        setState(() {
-          if (_progress < 0.9) {
-            _progress += 0.03;
-          }
-        });
       });
       unawaited(_poll());
     }
@@ -74,9 +60,49 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   void _stopTimers() {
     _pollTimer?.cancel();
-    _animTimer?.cancel();
     _pollTimer = null;
-    _animTimer = null;
+  }
+
+  /// Прогресс строится только по фактическим этапам сервера.
+  ///
+  /// Раньше процент наращивался таймером (+3 % каждые 450 мс до 92 %),
+  /// поэтому экран показывал «Validator в процессе» даже когда запуск
+  /// стоял в очереди или валидатор уже завершился.
+  double get _progress {
+    if (_finished) {
+      return 1;
+    }
+    final Run? run = _run;
+    if (run == null) {
+      return 0.05;
+    }
+    if (run.status == RunStatus.completed ||
+        run.status == RunStatus.validationFailed) {
+      return 1;
+    }
+    final int total = _agentKeys.length;
+    final int completed = _agentKeys
+        .where((String key) => _stateForAgent(key) == _StageState.completed)
+        .length;
+    if (total == 0) {
+      return 0.05;
+    }
+    return (0.05 + 0.9 * completed / total).clamp(0.05, 0.95);
+  }
+
+  /// Пока сервер не вернул ни одного этапа, прогресс неопределённый.
+  bool get _indeterminate {
+    final Run? run = _run;
+    if (run == null || _finished) {
+      return false;
+    }
+    if (run.status == RunStatus.completed ||
+        run.status == RunStatus.validationFailed ||
+        run.status == RunStatus.error ||
+        run.status == RunStatus.noData) {
+      return false;
+    }
+    return run.stages.isEmpty;
   }
 
   Future<void> _poll() async {
@@ -118,11 +144,6 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
     _finished = true;
     _stopTimers();
-    if (mounted) {
-      setState(() {
-        _progress = 1;
-      });
-    }
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (!mounted) {
       return;
@@ -140,36 +161,40 @@ class _ProgressScreenState extends State<ProgressScreen> {
     Navigator.of(context).pop();
   }
 
-  int get _activeIndex {
+  /// Ключи агентов в порядке отображения (поле `agent` этапа RunStage).
+  List<String> get _agentKeys {
     final int total = _agentsFor(widget.analysisType).length;
-    final Run? run = _run;
-    if (run != null &&
-        (run.status == RunStatus.completed ||
-            run.status == RunStatus.validationFailed)) {
-      return total;
+    return _allAgentKeys.take(total).toList(growable: false);
+  }
+
+  /// Состояние агента по последнему фактическому этапу из API.
+  _StageState _stateForAgent(String key) {
+    final List<RunStage> stages = <RunStage>[
+      for (final RunStage stage in _run?.stages ?? const <RunStage>[])
+        if (stage.agent == key) stage,
+    ];
+    if (stages.isEmpty) {
+      return _StageState.waiting;
     }
-    final int raw = (_progress * total).floor();
-    return raw.clamp(0, total - 1).toInt();
+    switch (stages.last.status) {
+      case 'completed':
+      case 'skipped':
+        return _StageState.completed;
+      case 'failed':
+        return _StageState.failed;
+      case 'running':
+        return _StageState.running;
+      default:
+        return _StageState.waiting;
+    }
   }
 
   _StageState _stageState(int index) {
-    final Run? run = _run;
-    if (run != null &&
-        (run.status == RunStatus.completed ||
-            run.status == RunStatus.validationFailed)) {
-      return _StageState.completed;
+    final List<String> keys = _agentKeys;
+    if (index < 0 || index >= keys.length) {
+      return _StageState.waiting;
     }
-    if (run != null &&
-        (run.status == RunStatus.error || run.status == RunStatus.noData)) {
-      return index <= _activeIndex ? _StageState.failed : _StageState.waiting;
-    }
-    if (index < _activeIndex) {
-      return _StageState.completed;
-    }
-    if (index == _activeIndex) {
-      return _StageState.running;
-    }
-    return _StageState.waiting;
+    return _stateForAgent(keys[index]);
   }
 
   String _stageLog(int index, _StageState state) {
@@ -213,7 +238,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         ),
                       ),
                       Text(
-                        '${(_progress * 100).round()}%',
+                        _indeterminate
+                            ? 'выполняется…'
+                            : '${(_progress * 100).round()}%',
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w700,
@@ -226,7 +253,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: LinearProgressIndicator(
-                      value: _progress,
+                      value: _indeterminate ? null : _progress,
                       minHeight: 8,
                       backgroundColor: AppColors.border,
                       color: AppColors.primary,
@@ -335,6 +362,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
 }
 
 enum _StageState { waiting, running, completed, failed }
+
+/// Порядок агентов совпадает с порядком карточек и полем `agent` в RunStage.
+const List<String> _allAgentKeys = <String>[
+  'researcher',
+  'analyst',
+  'visualizer',
+  'validator',
+];
 
 class _AgentSpec {
   const _AgentSpec({

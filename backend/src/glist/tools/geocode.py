@@ -146,6 +146,140 @@ def normalize_name(value: str) -> str:
         lowered = re.sub(rf"\b{re.escape(word)}\b", " ", lowered)
     return " ".join(lowered.split())
 
+
+# Косвенные формы типовых слов объекта → именительный падеж.
+_OBLIQUE_TYPE_WORDS: dict[str, str] = {
+    "районе": "район",
+    "района": "район",
+    "району": "район",
+    "районом": "район",
+    "микрорайоне": "микрорайон",
+    "микрорайона": "микрорайон",
+    "микрорайону": "микрорайон",
+    "микрорайоном": "микрорайон",
+    "городе": "город",
+    "города": "город",
+    "городу": "город",
+    "городом": "город",
+    "поселке": "поселок",
+    "посёлка": "посёлок",
+    "поселка": "поселок",
+    "посёлке": "посёлок",
+    "посёлку": "посёлок",
+    "селе": "село",
+    "села": "село",
+    "селу": "село",
+    "квартале": "квартал",
+    "квартала": "квартал",
+    "острове": "остров",
+    "острова": "остров",
+    "парке": "парк",
+    "парка": "парк",
+}
+
+# Падежные окончания прилагательных перед типовым словом.
+_ADJECTIVE_ENDINGS: tuple[str, ...] = (
+    "ом",
+    "ем",
+    "ого",
+    "ому",
+    "ым",
+    "им",
+)
+
+# Падежные окончания существительного-топонима → варианты именительного.
+_NOUN_ENDINGS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("ы", ("а",)),
+    ("и", ("ь", "я")),
+    ("у", ("а",)),
+    ("ю", ("ь", "я")),
+    ("а", ("",)),
+    ("я", ("ь",)),
+)
+
+
+def _adjective_variants(word: str) -> list[str]:
+    """Варианты прилагательного в именительном падеже (мужской род)."""
+    low = word.lower().replace("ё", "е")
+    for suffix in _ADJECTIVE_ENDINGS:
+        if low.endswith(suffix) and len(low) > len(suffix) + 2:
+            base = word[: len(word) - len(suffix)]
+            return [base + "ий", base + "ой"]
+    return []
+
+
+def _noun_variants(token: str) -> list[str]:
+    """Варианты топонима в именительном падеже (включая дефисные названия).
+
+    Для названий на «-чи/-щи/-жи/-ши» («Сочи», «Мытищи») окончание «-и» не
+    является падежным, поэтому вариант «-ь» не строится.
+    """
+    parts = token.split("-")
+    tail = parts[-1]
+    low = tail.lower().replace("ё", "е")
+    variants: list[str] = []
+    for suffix, replacements in _NOUN_ENDINGS:
+        if not low.endswith(suffix) or len(low) <= len(suffix) + 2:
+            continue
+        sibilant = len(low) >= 2 and low[-2] in "чшжщ"
+        base = tail[: len(tail) - len(suffix)]
+        for replacement in replacements:
+            if sibilant and replacement == "ь":
+                continue
+            stem = base + replacement
+            if len(stem) < 3:
+                continue
+            variants.append("-".join([*parts[:-1], stem]))
+    return variants
+
+
+def toponym_variants(name: str) -> list[str]:
+    """Детерминированные варианты названия в именительном падеже.
+
+    Возвращает только дополнительные варианты (исходное название не входит).
+    Первым идёт наиболее вероятная нормализация: тип объекта в именительном
+    падеже с прилагательным («Приморском районе» → «Приморский район»),
+    затем варианты существительного («Москвы» → «Москва»). Геокодер сам
+    проверяет каждый вариант, поэтому список — гипотезы, а не замена ввода.
+    """
+    text = " ".join(name.strip().split())
+    if not text:
+        return []
+    tokens = text.split(" ")
+    candidates: list[str] = []
+    first_low = tokens[0].lower().replace("ё", "е")
+    type_first = _OBLIQUE_TYPE_WORDS.get(first_low)
+    if type_first and len(tokens) >= 2:
+        # «микрорайоне Сокол» → «микрорайон Сокол» (тип стоит перед названием)
+        candidates.append(" ".join([type_first, *tokens[1:]]))
+    last_low = tokens[-1].lower().replace("ё", "е")
+    type_nominative = _OBLIQUE_TYPE_WORDS.get(last_low)
+    if type_nominative and len(tokens) >= 2:
+        head = tokens[:-1]
+        for adjective in _adjective_variants(head[-1]):
+            candidates.append(" ".join([*head[:-1], adjective, type_nominative]))
+        candidates.append(" ".join([*head, type_nominative]))
+    for noun in _noun_variants(tokens[-1]):
+        candidates.append(" ".join([*tokens[:-1], noun]))
+    original = text.lower().replace("ё", "е")
+    unique: list[str] = []
+    seen = {original}
+    for candidate in candidates:
+        key = candidate.lower().replace("ё", "е")
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(candidate)
+    return unique[:4]
+
+
+def primary_nominative(name: str | None) -> str | None:
+    """Первый нормализованный вариант названия (для поиска родителя)."""
+    if not isinstance(name, str) or not name.strip():
+        return None
+    variants = toponym_variants(name)
+    return variants[0] if variants else name.strip()
+
 _rate_lock = asyncio.Lock()
 _last_request_at = 0.0
 
@@ -544,7 +678,14 @@ async def geocode_territory(
     if not query:
         return None
     parent_name = parent.strip() if isinstance(parent, str) and parent.strip() else None
-    search_query = f"{query}, {parent_name}" if parent_name else query
+    # Падежные формы не должны уходить в Nominatim как есть: «Москвы» находит
+    # канал имени Москвы, а не город. Пробуем исходный ввод, затем варианты
+    # именительного падежа; кандидатов по-прежнему фильтрует select_territory.
+    parent_search = primary_nominative(parent_name) if parent_name else None
+    attempts: list[str] = [query]
+    for variant in toponym_variants(query):
+        if variant.strip().lower() != query.lower():
+            attempts.append(variant)
 
     normalized = _cache_key(query, parent_name, object_type)
     now = datetime.now(UTC)
@@ -570,9 +711,6 @@ async def geocode_territory(
         except Exception as exc:  # noqa: BLE001 — кэш не должен ломать геокодинг
             logger.warning("Geocode cache read failed: %s", exc)
 
-    data = await _fetch_nominatim(search_query)
-    if data is None:
-        return None
     parent_bbox: list[float] | None = None
     if parent_name and parent_name != query:
         try:
@@ -587,14 +725,24 @@ async def geocode_territory(
             parent_payload = None
         if isinstance(parent_payload, dict):
             parent_bbox = _payload_bbox(parent_payload)
-    payload = select_territory(
-        data,
-        query,
-        object_type,
-        parent_name,
-        parent_bbox,
-    )
-    if payload is None:
+
+    data: list[Any] | None = None
+    payload: dict[str, Any] | None = None
+    for attempt in attempts[:3]:
+        search_query = f"{attempt}, {parent_search}" if parent_search else attempt
+        data = await _fetch_nominatim(search_query)
+        if data is None:
+            continue
+        payload = select_territory(
+            data,
+            attempt,
+            object_type,
+            parent_search,
+            parent_bbox,
+        )
+        if payload is not None:
+            break
+    if data is None or payload is None:
         return None
 
     if use_cache:

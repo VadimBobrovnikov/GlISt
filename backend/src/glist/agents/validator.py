@@ -10,6 +10,19 @@ from __future__ import annotations
 from typing import Any
 
 
+def _retry_update(attempt_no: int, category: str) -> dict[str, int]:
+    """Гарантирует не более одной повторной попытки анализа.
+
+    Маршрут ``validator → analyst`` разрешён только при
+    ``attempt_count < 1``. Раньше счётчик никто не увеличивал, поэтому
+    техническая ошибка (например, неразрешённая территория) зацикливала
+    граф: Analyst → Visualizer → Validator → Analyst без завершения.
+    """
+    if category == "analysis_error" and attempt_no < 1:
+        return {"attempt_count": attempt_no + 1}
+    return {"attempt_count": attempt_no}
+
+
 async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
     """Validator node: validate change zones and set outcome.
 
@@ -57,6 +70,7 @@ async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
                 "fixes_applied": [],
             },
             "next_agent": "finalize",
+            **_retry_update(attempt_no, category),
         }
 
     # Validate change zones - check required fields
@@ -89,6 +103,7 @@ async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
                 "fixes_applied": [],
             },
             "next_agent": "finalize",
+            **_retry_update(attempt_no, "analysis_error"),
         }
 
     # Все зоны структурно валидны. Технический успех расчёта не равен
@@ -107,6 +122,7 @@ async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
                 "fixes_applied": [],
             },
             "next_agent": "finalize",
+            **_retry_update(attempt_no, "data_quality"),
         }
 
     # All zones valid
@@ -119,4 +135,5 @@ async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
             "fixes_applied": [],
         },
         "next_agent": "finalize",
+        "attempt_count": attempt_no,
     }

@@ -7,6 +7,10 @@ description не может быть пустым.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -15,6 +19,102 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from glist.db.models import RunStage
+from glist.db.session import get_session_ctx
+
+logger = logging.getLogger("glist.agents.stages")
+
+#: Человекочитаемые параметры этапов для API и экрана прогресса.
+AGENT_STAGES: dict[str, tuple[str, str, str]] = {
+    "researcher": (
+        "data_search",
+        "Поиск данных",
+        "Поиск сцен и подготовка входных данных для анализа.",
+    ),
+    "analyst": (
+        "analysis",
+        "Анализ данных",
+        "Расчёт спектральных индексов и зон изменений.",
+    ),
+    "visualizer": (
+        "map_layers",
+        "Построение карты",
+        "Подготовка слоёв карты и текстового описания.",
+    ),
+    "validator": (
+        "validation",
+        "Проверка результата",
+        "Проверка зон изменений и пригодности данных.",
+    ),
+}
+
+_RECORDER: ContextVar[StageRecorder | None] = ContextVar(
+    "glist_stage_recorder", default=None
+)
+
+
+class StageRecorder:
+    """Пишет реальные этапы запуска в ``run_stage`` (для API и UI).
+
+    Использует отдельную короткую сессию на этап: узлы графа не имеют
+    доступа к сессии задачи, а общая сессия не должна жить всё время анализа.
+    """
+
+    def __init__(self, run_id: UUID, attempt_no: int = 0) -> None:
+        self.run_id = run_id
+        self.attempt_no = attempt_no
+
+    async def start(self, agent: str) -> UUID | None:
+        """Создаёт этап со статусом ``running`` и возвращает его id."""
+        code, title, description = AGENT_STAGES[agent]
+        try:
+            async with get_session_ctx() as session:
+                stage = await log_run_stage(
+                    session,
+                    run_id=self.run_id,
+                    agent=agent,
+                    stage_code=code,
+                    title=title,
+                    description=description,
+                    status="running",
+                    attempt_no=self.attempt_no,
+                )
+                await session.commit()
+                return stage.id
+        except Exception:  # noqa: BLE001 — телеметрия не должна ломать анализ
+            logger.exception("Не удалось записать начало этапа %s", agent)
+            return None
+
+    async def finish(
+        self,
+        stage_id: UUID,
+        status: str,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        """Закрывает этап (``completed``/``failed``) и сохраняет детали."""
+        try:
+            async with get_session_ctx() as session:
+                await update_run_stage(
+                    session, stage_id, status=status, details=details
+                )
+                await session.commit()
+        except Exception:  # noqa: BLE001
+            logger.exception("Не удалось обновить этап %s", stage_id)
+
+
+def get_stage_recorder() -> StageRecorder | None:
+    """Возвращает активный рекордер этапов (если анализ запущен воркером)."""
+    return _RECORDER.get()
+
+
+@contextmanager
+def stage_recorder(run_id: UUID, attempt_no: int = 0) -> Iterator[StageRecorder]:
+    """Активирует запись этапов в текущей задаче воркера."""
+    recorder = StageRecorder(run_id, attempt_no)
+    token = _RECORDER.set(recorder)
+    try:
+        yield recorder
+    finally:
+        _RECORDER.reset(token)
 
 
 async def log_run_stage(

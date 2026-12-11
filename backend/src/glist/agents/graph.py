@@ -6,15 +6,71 @@ Communicates only through the shared AgentState.
 
 from __future__ import annotations
 
+import logging
+import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langgraph.graph import END, StateGraph
 
 from glist.agents.analyst import analyst_node
 from glist.agents.researcher import researcher_node
+from glist.agents.stages import get_stage_recorder
 from glist.agents.state import AgentState
 from glist.agents.validator import validator_node
 from glist.agents.visualizer import visualizer_node
+
+logger = logging.getLogger("glist.agents.timings")
+
+NodeFn = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+def _instrument(name: str, node: NodeFn) -> Any:
+    """Оборачивает узел графа: пишет этап в run_stage и измеряет длительность.
+
+    Длительности накапливаются в ``context["agent_timings_ms"]`` (мс) и
+    ``context["agent_calls"]`` (число вызовов), чтобы отличить долгий узел
+    от бесконечной повторной попытки.
+    """
+
+    async def wrapper(state: dict[str, Any]) -> dict[str, Any]:
+        recorder = get_stage_recorder()
+        stage_id = await recorder.start(name) if recorder is not None else None
+        started = time.perf_counter()
+        try:
+            update = await node(state)
+        except Exception:
+            duration_ms = round((time.perf_counter() - started) * 1000, 1)
+            if recorder is not None and stage_id is not None:
+                await recorder.finish(
+                    stage_id, "failed", {"durationMs": duration_ms}
+                )
+            logger.exception(
+                "agent=%s duration_ms=%s status=failed", name, duration_ms
+            )
+            raise
+        duration_ms = round((time.perf_counter() - started) * 1000, 1)
+        if recorder is not None and stage_id is not None:
+            await recorder.finish(stage_id, "completed", {"durationMs": duration_ms})
+
+        context = dict(state.get("context") or {})
+        context.update(update.get("context") or {})
+        timings = dict(context.get("agent_timings_ms") or {})
+        timings[name] = round(float(timings.get(name, 0.0)) + duration_ms, 1)
+        calls = dict(context.get("agent_calls") or {})
+        calls[name] = int(calls.get(name, 0)) + 1
+        context["agent_timings_ms"] = timings
+        context["agent_calls"] = calls
+        update["context"] = context
+        logger.info(
+            "agent=%s duration_ms=%s calls=%s status=completed",
+            name,
+            duration_ms,
+            calls[name],
+        )
+        return update
+
+    return wrapper
 
 
 def route_after_validator(state: dict[str, Any]) -> str:
@@ -46,11 +102,11 @@ def build_graph() -> Any:
     # Initialize graph with AgentState schema
     workflow = StateGraph(AgentState)
 
-    # Add all nodes
-    workflow.add_node("researcher", researcher_node)  # type: ignore[type-var]
-    workflow.add_node("analyst", analyst_node)  # type: ignore[type-var]
-    workflow.add_node("visualizer", visualizer_node)  # type: ignore[type-var]
-    workflow.add_node("validator", validator_node)  # type: ignore[type-var]
+    # Add all nodes (обёрнуты измерением длительности и записью этапа)
+    workflow.add_node("researcher", _instrument("researcher", researcher_node))
+    workflow.add_node("analyst", _instrument("analyst", analyst_node))
+    workflow.add_node("visualizer", _instrument("visualizer", visualizer_node))
+    workflow.add_node("validator", _instrument("validator", validator_node))
     workflow.add_node("finalize", finalize_node)  # type: ignore[type-var]
 
     # Add edges

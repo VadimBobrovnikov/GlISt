@@ -28,6 +28,14 @@ frontend/.packages
 data/
 *.log
 
+# Артефакты оценочных прогонов: кэш спутниковых данных, выгрузки зон, pid/логи.
+# Скрипты, кейсы и отчёты evaluation/ остаются в репозитории.
+evaluation/cache/
+evaluation/zones/
+evaluation/*.pid
+evaluation/*.out.log
+evaluation/*.err.log
+
 # IDE / OS
 .idea/
 .vscode/
