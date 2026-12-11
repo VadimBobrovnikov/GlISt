@@ -260,8 +260,10 @@ def _select_covering_scenes(
         ranked.append(
             (coverage, abs((group_date - center).days), cloud, group_date, group)
         )
-    # Сначала полное покрытие, затем близость к запрошенной дате, затем облачность.
-    ranked.sort(key=lambda item: (-item[0], item[1], item[2]))
+    # Сначала полное покрытие, затем ясность сцены, затем близость к дате.
+    # Если ставить близость выше облачности, для района выбирается полностью
+    # облачная сцена «около центра» вместо ясной сцены на несколько дней раньше.
+    ranked.sort(key=lambda item: (-item[0], item[2], item[1]))
 
     selected: list[dict[str, Any]] = []
     selected_footprints: set[tuple[float, ...]] = set()

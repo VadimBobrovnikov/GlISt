@@ -7,6 +7,7 @@ Communicates only through the shared AgentState.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -92,12 +93,20 @@ async def _generate_traced(
     *,
     name: str,
     temperature: float,
+    timeout: float = 30.0,
 ) -> str:
-    """Вызов LLM с best-effort трассировкой (без полного промпта)."""
+    """Вызов LLM с best-effort трассировкой (без полного промпта).
+
+    ``timeout`` ограничивает ожидание: недоступная/перегруженная LLM не должна
+    задерживать анализ на минуты — детерминированные объяснения уже готовы.
+    """
     trace = get_run_trace()
     started = time.perf_counter()
     try:
-        response = await provider.generate(prompt, temperature=temperature)
+        response = await asyncio.wait_for(
+            provider.generate(prompt, temperature=temperature),
+            timeout=timeout,
+        )
     except Exception as exc:
         if trace is not None:
             await trace.record_generation(

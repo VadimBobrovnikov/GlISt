@@ -27,12 +27,27 @@ async def visualizer_node(
     """
     context = dict(state.get("context") or {})
     analysis_type = str(context.get("analysis_type") or "vegetation_change")
-    if analysis_type != "vegetation_change":
+    diagnostics = context.get("analysis_diagnostics")
+    scenario_type = str(
+        (diagnostics.get("analysisType") if isinstance(diagnostics, dict) else None)
+        or analysis_type
+    )
+    logger.info(
+        "Visualizer: analysis_type=%s scenario_type=%s", analysis_type, scenario_type
+    )
+    if analysis_type != "vegetation_change" or scenario_type != "vegetation_change":
         # Сценарии уже сформировали детерминированное объяснение. Дополнительный
         # LLM-вызов здесь не нужен и только увеличивал бы время анализа.
         existing = state.get("visualization") or {}
+        result = state.get("analysis_result")
+        result_summary = (
+            str(result.get("summary_text") or "")
+            if isinstance(result, dict)
+            else ""
+        )
         summary_text = str(
             context.get("summary_text")
+            or result_summary
             or (existing.get("summary_text") if isinstance(existing, dict) else "")
             or "Анализ завершён."
         )
@@ -105,17 +120,22 @@ async def visualizer_node(
         f"сезоны={diagnostics.get('seasons') if isinstance(diagnostics, dict) else None}; "
         f"статистика={context.get('aggregate', {})}."
     )
-    try:
-        generated = await _generate_traced(
-            provider,
-            prompt,
-            name="visualizer.explanation",
-            temperature=0.2,
-        )
-        if generated.strip():
-            explanation = generated.strip()
-    except Exception as exc:  # noqa: BLE001 — ошибка LLM не должна ронять граф
-        logger.warning("Visualizer: ошибка LLM: %s", exc)
+    # При заведомо недостаточном покрытии LLM не добавит интерпретируемости,
+    # но может задержать запуск на десятки секунд. Оставляем детерминированный
+    # текст с ограничениями.
+    if context.get("analysis_sufficient") is not False:
+        try:
+            generated = await _generate_traced(
+                provider,
+                prompt,
+                name="visualizer.explanation",
+                temperature=0.2,
+                timeout=20.0,
+            )
+            if generated.strip():
+                explanation = generated.strip()
+        except Exception as exc:  # noqa: BLE001 — ошибка LLM не должна ронять граф
+            logger.warning("Visualizer: ошибка LLM: %s", exc)
 
     context["text_explanation"] = explanation
     visualization = {
