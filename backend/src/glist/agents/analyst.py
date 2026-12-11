@@ -22,6 +22,7 @@ from rasterio.features import rasterize
 from rasterio.transform import Affine
 from rasterio.warp import transform_bounds, transform_geom
 
+from glist.agents.stages import get_stage_recorder
 from glist.tools.change_zones import build_change_zones
 from glist.tools.geocode import geocode_territory
 from glist.tools.landcover import classify_vegetation, detect_changes
@@ -34,6 +35,7 @@ from glist.tools.raster_ops import (
     reproject_to_grid,
 )
 from glist.tools.stac_search import search_sentinel2_scenes
+from glist.trace.timings import attach_timings, measure_operation, timings_context
 
 logger = logging.getLogger("glist.agents.analyst")
 
@@ -50,8 +52,15 @@ MIN_VALID_COVERAGE = 0.1
 # Рабочий параметр пригодности, НЕ подтверждённый критерий точности:
 # ниже него результат считается технически рассчитанным, но ограниченным.
 QUALITY_MIN_COVERAGE = 0.8
-_MAX_SEASON_ATTEMPTS = 3
-_SEASON_SEARCH_BUDGET_SECONDS = 90.0
+_SEASON_SEARCH_BUDGET_SECONDS = 120.0
+_MAX_SEASON_ATTEMPTS = 4
+# Проба покрытия: SCL читается уменьшенным окном, полные каналы — только для
+# выбранного сезонного окна.
+_SCENE_PROBE_SHAPE = (96, 96)
+# Сетка оценки покрытия bbox футпринтами сцен (без геометрических библиотек).
+_FOOTPRINT_GRID = 64
+# Целевое покрытие AOI футпринтами выбранных сцен.
+_TARGET_FOOTPRINT_COVERAGE = 0.98
 _GRID_TOLERANCE_PIXELS = 1e-6
 _BAND_READ_CONCURRENCY = 4
 _COMPOSITE_TIMEOUT_SECONDS = 900.0
@@ -148,6 +157,164 @@ def _bbox_from_payload(payload: object) -> list[float] | None:
     return values
 
 
+def _scene_footprint(scene: dict[str, Any]) -> list[float] | None:
+    """Возвращает bbox сцены (WGS84) или ``None``, если STAC его не отдал."""
+    value = scene.get("bbox")
+    if not isinstance(value, list) or len(value) != 4:
+        return None
+    try:
+        west, south, east, north = (float(item) for item in value)
+    except (TypeError, ValueError):
+        return None
+    if east <= west or north <= south:
+        return None
+    return [west, south, east, north]
+
+
+def _bbox_coverage_fraction(
+    bbox: list[float],
+    footprints: list[list[float]],
+    grid: int = _FOOTPRINT_GRID,
+) -> float:
+    """Доля bbox, покрытая объединением прямоугольников сцен.
+
+    Это оценка по регулярной сетке, а не геометрическая площадь: в Python
+    запрещено считать пересечения полигонов, а точное покрытие AOI считается
+    растеризацией границы территории на сетке анализа.
+    """
+    if not footprints:
+        return 0.0
+    west, south, east, north = bbox
+    if east <= west or north <= south:
+        return 0.0
+    xs = np.linspace(west, east, grid, dtype=np.float64)
+    ys = np.linspace(south, north, grid, dtype=np.float64)
+    covered = np.zeros((grid, grid), dtype=bool)
+    for fp_west, fp_south, fp_east, fp_north in footprints:
+        covered |= (
+            (xs[None, :] >= fp_west)
+            & (xs[None, :] <= fp_east)
+            & (ys[:, None] >= fp_south)
+            & (ys[:, None] <= fp_north)
+        )
+    return float(covered.mean())
+
+
+def _scene_date(scene: dict[str, Any]) -> date | None:
+    """Дата съёмки сцены (или ``None``)."""
+    return _parse_date(scene.get("datetime"))
+
+
+def _select_covering_scenes(
+    bbox: list[float],
+    scenes: list[dict[str, Any]],
+    center: date,
+    max_scenes: int = MAX_SCENES_PER_PERIOD,
+) -> list[dict[str, Any]]:
+    """Выбирает сцены, которые совместно покрывают AOI.
+
+    Раньше сцены сортировались только по облачности. В декабре это давало
+    две сцены одного MGRS-тайла: облачность низкая, но 82% bbox — NoData,
+    поэтому итоговое покрытие падало до 1–2%. Здесь даты группируются по
+    футпринтам, и добавляются те группы/тайлы, которые закрывают ещё не
+    покрытую часть bbox.
+    """
+    if not scenes:
+        return []
+    footprints_by_id = {
+        str(scene.get("id")): fingerprint
+        for scene in scenes
+        if (fingerprint := _scene_footprint(scene)) is not None
+    }
+    if not footprints_by_id:
+        # Моки/каталоги без bbox: сохраняем прежний детерминированный выбор.
+        return sorted(
+            scenes,
+            key=lambda scene: float(scene.get("cloud_cover") or 100),
+        )[:max_scenes]
+
+    groups: dict[date, list[dict[str, Any]]] = {}
+    undated: list[dict[str, Any]] = []
+    for scene in scenes:
+        if str(scene.get("id")) not in footprints_by_id:
+            continue
+        parsed = _scene_date(scene)
+        if parsed is None:
+            undated.append(scene)
+            continue
+        groups.setdefault(parsed, []).append(scene)
+
+    ranked: list[tuple[float, int, float, date, list[dict[str, Any]]]] = []
+    for group_date, group in groups.items():
+        coverage = _bbox_coverage_fraction(
+            bbox,
+            [
+                footprints_by_id[str(scene.get("id"))]
+                for scene in group
+                if str(scene.get("id")) in footprints_by_id
+            ],
+        )
+        cloud = float(
+            np.mean([float(scene.get("cloud_cover") or 100) for scene in group])
+        )
+        ranked.append(
+            (coverage, abs((group_date - center).days), cloud, group_date, group)
+        )
+    # Сначала полное покрытие, затем близость к запрошенной дате, затем облачность.
+    ranked.sort(key=lambda item: (-item[0], item[1], item[2]))
+
+    selected: list[dict[str, Any]] = []
+    selected_footprints: set[tuple[float, ...]] = set()
+    for _coverage, _delta, _cloud, _group_date, group in ranked:
+        if len(selected) >= max_scenes:
+            break
+        ordered_group = sorted(
+            group, key=lambda item: float(item.get("cloud_cover") or 100)
+        )
+        unique: list[dict[str, Any]] = []
+        extras: list[dict[str, Any]] = []
+        for scene in ordered_group:
+            footprint = footprints_by_id.get(str(scene.get("id")))
+            key = tuple(round(value, 4) for value in footprint) if footprint else ()
+            if key and key not in selected_footprints:
+                selected_footprints.add(key)
+                unique.append(scene)
+            else:
+                extras.append(scene)
+        # Сначала разные тайлы (они добавляют площадь), затем повторы того же
+        # тайла — они могут закрыть облачные пиксели, но площадь не увеличивают.
+        for scene in [*unique, *extras]:
+            if len(selected) >= max_scenes:
+                break
+            selected.append(scene)
+        current = _bbox_coverage_fraction(
+            bbox,
+            [
+                footprints_by_id[str(scene.get("id"))]
+                for scene in selected
+                if str(scene.get("id")) in footprints_by_id
+            ],
+        )
+        if current >= _TARGET_FOOTPRINT_COVERAGE:
+            break
+    for scene in sorted(undated, key=lambda item: float(item.get("cloud_cover") or 100)):
+        if len(selected) >= max_scenes:
+            break
+        if scene not in selected:
+            selected.append(scene)
+    return selected
+
+
+def _min_coverage(coverage: dict[str, dict[str, Any] | None]) -> float | None:
+    """Минимальная оценка покрытия двух периодов (``None`` — не измерено)."""
+    values: list[float] = []
+    for key in ("start", "end"):
+        item = coverage.get(key)
+        if isinstance(item, dict) and isinstance(item.get("validShare"), (int, float)):
+            values.append(float(item["validShare"]))
+    return min(values) if len(values) == 2 else None
+
+
 async def _resolve_territory_aoi(
     territory: dict[str, Any],
     name: str,
@@ -212,11 +379,12 @@ async def _resolve_territory_aoi(
     geocoded: dict[str, Any] | None = None
     if values is None or geometry is None:
         try:
-            geocoded = await geocode_territory(
-                name,
-                parent=parent,
-                object_type=territory.get("type"),
-            )
+            with measure_operation("geocode"):
+                geocoded = await geocode_territory(
+                    name,
+                    parent=parent,
+                    object_type=territory.get("type"),
+                )
         except Exception as exc:  # noqa: BLE001 — сеть/HTTP/разбор
             return failure(
                 f"Геокодер недоступен или ограничил запросы ({exc}). "
@@ -394,7 +562,9 @@ async def _search_center(
     """Ищет сцены в окне ±60 дней и оставляет тот же сезон.
 
     Широкое окно нужно для покрытия: в облачный месяц ±30 даёт мало пригодных
-    пикселей. ``bounds`` ограничивает окно пределами запроса.
+    пикселей. ``bounds`` ограничивает окно пределами запроса. Из кандидатов
+    выбираются сцены, которые совместно покрывают AOI: сортировка только по
+    облачности давала один MGRS-тайл и 1–2% фактического покрытия.
     """
     start, end = _window(center, EXPANDED_WINDOW_DAYS)
     if bounds is not None:
@@ -402,13 +572,14 @@ async def _search_center(
         end = min(end, bounds[1].isoformat())
         if start > end:
             return []
-    scenes = await search_sentinel2_scenes(
-        bbox,
-        start,
-        end,
-        max_cloud_cover=MAX_CLOUD_COVER,
-        limit=20,
-    )
+    with measure_operation("stac_search"):
+        scenes = await search_sentinel2_scenes(
+            bbox,
+            start,
+            end,
+            max_cloud_cover=MAX_CLOUD_COVER,
+            limit=80,
+        )
     if not scenes:
         return []
     for scene in scenes:
@@ -429,17 +600,101 @@ async def _search_center(
         if _season_for(scene.get("datetime")) == center_season
     ]
     pool = same_season or ordered
-    selected = pool[:MAX_SCENES_PER_PERIOD]
+    selected = _select_covering_scenes(bbox, pool, center)
     for scene in selected:
         scene["role"] = role
+    footprints = [
+        footprint
+        for scene in selected
+        if (footprint := _scene_footprint(scene)) is not None
+    ]
+    coverage = _bbox_coverage_fraction(bbox, footprints) if footprints else None
+    for scene in selected:
+        scene["selection_coverage"] = coverage
     logger.info(
-        "Analyst: %s — %d сцен (кандидатов %d, окно ±%d дней)",
+        "Analyst: %s — %d сцен (кандидатов %d, окно ±%d дней, "
+        "покрытие bbox футпринтами %s)",
         role,
         len(selected),
         len(scenes),
         EXPANDED_WINDOW_DAYS,
+        f"{coverage:.1%}" if coverage is not None else "н/д",
     )
     return selected
+
+
+async def _safe_search_center(*args: Any, **kwargs: Any) -> list[dict[str, Any]]:
+    """Поиск кандидата сезона: сбой не должен прерывать перебор окон."""
+    try:
+        return await _search_center(*args, **kwargs)
+    except Exception:  # noqa: BLE001 — кандидат сезона необязателен
+        logger.warning("Analyst: поиск кандидата сезона не удался", exc_info=True)
+        return []
+
+
+async def _probe_period_coverage(
+    bbox: list[float],
+    scenes: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Оценивает объединённое валидное покрытие периода по SCL (дешёвая проба).
+
+    Читается только SCL уменьшенным окном: полные каналы для непригодного
+    сезона (снег/облака) не нужны. Возвращает долю bbox, валидную хотя бы в
+    одной сцене периода, а также доли снега/облаков.
+    """
+    if not scenes:
+        return None
+    probe_scenes = [scene for scene in scenes if scene.get("scl_url")]
+    if not probe_scenes:
+        return None
+
+    async def _read(scene: dict[str, Any]) -> np.ndarray | None:
+        try:
+            scale, offset, _ = _band_scaling(scene, "scl", SCL_SCALE)
+            data, _ = await asyncio.to_thread(
+                _read_band_window,
+                str(scene["scl_url"]),
+                (bbox[0], bbox[1], bbox[2], bbox[3]),
+                scale,
+                _SCENE_PROBE_SHAPE,
+                offset,
+            )
+        except Exception:  # noqa: BLE001 — проба не должна ронять анализ
+            logger.warning(
+                "Analyst: не удалось прочитать SCL для пробы сцены %s",
+                scene.get("id"),
+                exc_info=True,
+            )
+            return None
+        if data.size == 0:
+            return None
+        return np.rint(data).astype(np.int16)
+
+    with measure_operation("scl_probe"):
+        arrays = [
+            item
+            for item in await asyncio.gather(*(_read(scene) for scene in probe_scenes))
+            if item is not None
+        ]
+    if not arrays:
+        return None
+    shape = arrays[0].shape
+    arrays = [item for item in arrays if item.shape == shape]
+    if not arrays:
+        return None
+    stack = np.stack(arrays, axis=0)
+    invalid = mask_scl(stack)
+    valid_union = (~invalid).any(axis=0)
+    return {
+        "validShare": float(valid_union.mean()),
+        "snowShare": float((stack == 11).mean()),
+        "cloudShare": float(np.isin(stack, (8, 9, 10)).mean()),
+        "sceneCount": len(arrays),
+        "grid": list(shape),
+    }
+
+
+
 
 
 def _clamp_date(year: int, month: int, day: int) -> date | None:
@@ -455,7 +710,12 @@ def _season_candidates(
     start_date: date,
     end_date: date,
 ) -> list[tuple[date, date, int, int]]:
-    """Кандидаты сезонных окон внутри запроса (одинаковый сезон разных лет)."""
+    """Кандидаты сезонных окон внутри запроса (одинаковый сезон разных лет).
+
+    Для периода, начинающегося в декабре, апрель/июль/октябрь года начала
+    лежат *до* запрошенного периода. Без сдвига на следующий год оставался
+    только январь, и анализ не мог уйти от заснеженного декабря.
+    """
     anchors = [
         (end_date.month, end_date.day),
         (start_date.month, start_date.day),
@@ -463,21 +723,33 @@ def _season_candidates(
         (7, 15),
         (10, 1),
         (1, 15),
+        (5, 15),
+        (6, 15),
+        (8, 15),
+        (9, 15),
     ]
     candidates: list[tuple[date, date, int, int]] = []
-    seen: set[tuple[int, int]] = set()
+    seen: set[tuple[date, date]] = set()
     for month, day in anchors:
-        if (month, day) in seen:
+        candidate_start = None
+        for year in (start_date.year, start_date.year + 1):
+            value = _clamp_date(year, month, day)
+            if value is not None and start_date <= value < end_date:
+                candidate_start = value
+                break
+        if candidate_start is None:
             continue
-        seen.add((month, day))
-        candidate_start = _clamp_date(start_date.year, month, day)
-        candidate_end = _clamp_date(end_date.year, month, day)
-        if candidate_start is None or candidate_end is None:
+        candidate_end = None
+        for year in (end_date.year, end_date.year - 1):
+            value = _clamp_date(year, month, day)
+            if value is not None and candidate_start < value <= end_date:
+                candidate_end = value
+                break
+        if candidate_end is None:
             continue
-        if candidate_start < start_date or candidate_end > end_date:
+        if (candidate_start, candidate_end) in seen:
             continue
-        if candidate_start >= candidate_end:
-            continue
+        seen.add((candidate_start, candidate_end))
         candidates.append((candidate_start, candidate_end, month, day))
     return candidates
 
@@ -517,13 +789,18 @@ async def _search_comparable_periods(
     list[dict[str, Any]],
     dict[str, Any],
 ]:
-    """Сначала запрошенные даты; при разных сезонах — сопоставимое окно.
+    """Сначала запрошенные даты; при плохом покрытии — лучшее сезонное окно.
 
-    Запрошенные даты не подменяются скрытно: информация о методе, сдвиге
-    сезона и фактических центрах возвращается в диагностику.
+    Сезонная сопоставимость необходима, но недостаточна: в Подмосковье декабрь
+    может быть одновременно «тем же сезоном» и почти полностью заснеженным.
+    Поэтому кандидаты сравниваются по измеренному SCL-покрытию, а не только по
+    календарю. Запрошенные даты не подменяются скрытно: метод, сдвиг сезона,
+    центры и фактическое покрытие возвращаются в диагностику.
     """
-    requested_start = await _search_center(bbox, start_date, "start_period")
-    requested_end = await _search_center(bbox, end_date, "end_period")
+    requested_start, requested_end = await asyncio.gather(
+        _search_center(bbox, start_date, "start_period"),
+        _search_center(bbox, end_date, "end_period"),
+    )
     requested_seasons = {
         "start": _period_season(requested_start),
         "end": _period_season(requested_end),
@@ -558,10 +835,34 @@ async def _search_comparable_periods(
     if not requested_start or not requested_end:
         info["method"] = "requested_missing"
         return requested_start, requested_end, info
-    if _seasons_comparable(requested_seasons):
+
+    requested_coverage = dict(
+        zip(
+            ("start", "end"),
+            await asyncio.gather(
+                _probe_period_coverage(bbox, requested_start),
+                _probe_period_coverage(bbox, requested_end),
+            ),
+            strict=True,
+        )
+    )
+    requested_min = _min_coverage(requested_coverage)
+    info["requestedCoverage"] = requested_coverage
+    info["requestedMinValidCoverage"] = requested_min
+    if _seasons_comparable(requested_seasons) and (
+        requested_min is None or requested_min >= QUALITY_MIN_COVERAGE
+    ):
         return requested_start, requested_end, info
 
     attempted: list[dict[str, Any]] = []
+    best: tuple[
+        list[dict[str, Any]],
+        list[dict[str, Any]],
+        dict[str, Any],
+        dict[str, Any],
+        float,
+    ] | None = None
+    best_score = -1.0
     started = time.monotonic()
     for (
         candidate_start,
@@ -576,67 +877,119 @@ async def _search_comparable_periods(
             break
         if candidate_start == start_date and candidate_end == end_date:
             continue
-        start_scenes = (
-            requested_start
+        start_task = (
+            None
             if candidate_start == start_date
-            else await _search_center(
+            else _safe_search_center(
                 bbox,
                 candidate_start,
                 "start_period",
                 (start_date, end_date),
             )
         )
-        end_scenes = (
-            requested_end
+        end_task = (
+            None
             if candidate_end == end_date
-            else await _search_center(
+            else _safe_search_center(
                 bbox,
                 candidate_end,
                 "end_period",
                 (start_date, end_date),
             )
         )
+        results = await asyncio.gather(
+            *[task for task in (start_task, end_task) if task is not None]
+        )
+        resolved = iter(results)
+        start_scenes = requested_start if start_task is None else next(resolved)
+        end_scenes = requested_end if end_task is None else next(resolved)
         used_seasons = {
             "start": _period_season(start_scenes),
             "end": _period_season(end_scenes),
         }
-        attempted.append(
-            {
-                "anchorMonth": month,
-                "anchorDay": day,
-                "startCenter": candidate_start.isoformat(),
-                "endCenter": candidate_end.isoformat(),
-                "startSeason": used_seasons["start"].get("season"),
-                "endSeason": used_seasons["end"].get("season"),
-                "startSeasons": used_seasons["start"].get("seasons"),
-                "endSeasons": used_seasons["end"].get("seasons"),
-                "startScenes": len(start_scenes),
-                "endScenes": len(end_scenes),
-                "startDates": _actual_dates(start_scenes),
-                "endDates": _actual_dates(end_scenes),
-            }
+        coverage = dict(
+            zip(
+                ("start", "end"),
+                await asyncio.gather(
+                    _probe_period_coverage(bbox, start_scenes),
+                    _probe_period_coverage(bbox, end_scenes),
+                ),
+                strict=True,
+            )
         )
-        if start_scenes and end_scenes and _seasons_comparable(used_seasons):
-            info.update(
+        score = _min_coverage(coverage)
+        attempt: dict[str, Any] = {
+            "anchorMonth": month,
+            "anchorDay": day,
+            "startCenter": candidate_start.isoformat(),
+            "endCenter": candidate_end.isoformat(),
+            "startSeason": used_seasons["start"].get("season"),
+            "endSeason": used_seasons["end"].get("season"),
+            "startSeasons": used_seasons["start"].get("seasons"),
+            "endSeasons": used_seasons["end"].get("seasons"),
+            "startScenes": len(start_scenes),
+            "endScenes": len(end_scenes),
+            "startDates": _actual_dates(start_scenes),
+            "endDates": _actual_dates(end_scenes),
+            "coverage": coverage,
+            "minValidCoverage": score,
+        }
+        attempted.append(attempt)
+        if not start_scenes or not end_scenes:
+            continue
+        if not _seasons_comparable(used_seasons):
+            continue
+        centers = {
+            "start": candidate_start.isoformat(),
+            "end": candidate_end.isoformat(),
+        }
+        numeric_score = score if score is not None else 0.0
+        if best is None or numeric_score > best_score:
+            best_score = numeric_score
+            best = (
+                start_scenes,
+                end_scenes,
+                used_seasons,
                 {
-                    "method": "same_season",
-                    "seasonAdjusted": True,
-                    "anchorMonth": month,
-                    "anchorDay": day,
-                    "usedCenters": {
-                        "start": candidate_start.isoformat(),
-                        "end": candidate_end.isoformat(),
-                    },
-                    "usedSeasons": used_seasons,
+                    **attempt,
+                    "usedCenters": centers,
                     "usedSceneDates": {
                         "start": _actual_dates(start_scenes),
                         "end": _actual_dates(end_scenes),
                     },
-                    "attempted": attempted,
-                }
+                    "usedCoverage": coverage,
+                },
+                numeric_score,
             )
-            return start_scenes, end_scenes, info
-    info["method"] = "requested_season_mismatch"
+        if score is None:
+            # Моки/каталог без SCL: сохраняем прежнее поведение — первое
+            # сопоставимое окно, без дополнительных дорогих поисков.
+            break
+        if score >= QUALITY_MIN_COVERAGE:
+            break
+
+    if best is not None:
+        start_scenes, end_scenes, used_seasons, details, _score = best
+        info.update(
+            {
+                "method": "same_season",
+                "seasonAdjusted": True,
+                "anchorMonth": details["anchorMonth"],
+                "anchorDay": details["anchorDay"],
+                "usedCenters": details["usedCenters"],
+                "usedSeasons": used_seasons,
+                "usedSceneDates": details["usedSceneDates"],
+                "usedCoverage": details["usedCoverage"],
+                "attempted": attempted,
+            }
+        )
+        return start_scenes, end_scenes, info
+
+    comparable = _seasons_comparable(requested_seasons)
+    info["method"] = "requested" if comparable else "requested_season_mismatch"
+    info["coverageInsufficient"] = comparable and (
+        requested_min is not None and requested_min < QUALITY_MIN_COVERAGE
+    )
     info["attempted"] = attempted
     return requested_start, requested_end, info
 
@@ -669,6 +1022,8 @@ def _scene_meta(scene: dict[str, Any]) -> dict[str, Any]:
         "boaOffsetDn": scene.get("boa_offset_dn"),
         "boaOffsetApplied": scene.get("boa_offset_applied"),
         "windowDays": scene.get("window_days"),
+        "bbox": scene.get("bbox"),
+        "selectionCoverage": scene.get("selection_coverage"),
     }
 
 
@@ -721,12 +1076,73 @@ def _band_scaling(
 
 
 async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
-    """Analyst node: реальный NDVI-анализ Sentinel-2 и зоны изменений."""
+    """Analyst node: выбирает алгоритм сценария и выполняет расчёт."""
     if _is_testing():
         return {
             "next_agent": "visualizer",
             "messages": ["Analyst: тестовый режим (сеть и STAC отключены)"],
         }
+    context = dict(state.get("context") or {})
+    analysis_type = str(context.get("analysis_type") or "vegetation_change")
+    if analysis_type != "vegetation_change":
+        return await _scenario_analyst_node(state, analysis_type)
+    with timings_context():
+        return await _analyst_node_impl(state)
+
+
+async def _scenario_analyst_node(
+    state: dict[str, Any],
+    analysis_type: str,
+) -> dict[str, Any]:
+    """Выполняет специализированный сценарий внутри узла Analyst.
+
+    Researcher → Analyst → Visualizer → Validator → Finalize остаётся общим
+    жизненным циклом: сценарий поставляет только свой алгоритм (NDBI, MNDWI),
+    а этапы, статусы, тайминги и повторные попытки — общие.
+    """
+    from glist.scenarios.registry import ScenarioUnavailable, run_scenario
+
+    context = dict(state.get("context") or {})
+    recorder = get_stage_recorder()
+    if recorder is not None:
+        await recorder.progress(
+            "analyst", 0.1, f"Выполнение алгоритма сценария «{analysis_type}»"
+        )
+    try:
+        with timings_context():
+            update = await run_scenario(analysis_type, dict(state))
+    except ScenarioUnavailable as exc:
+        return _fail(context, str(exc), stage="scenario_dispatch")
+    except Exception as exc:  # noqa: BLE001 — сбой сценария не выдаёт зелень
+        logger.exception("Analyst: сценарий %s завершился ошибкой", analysis_type)
+        return _fail(
+            context,
+            f"Ошибка выполнения сценария: {exc}",
+            stage="scenario_dispatch",
+        )
+
+    scenario_context = dict(update.get("context") or context)
+    diagnostics = dict(scenario_context.get("analysis_diagnostics") or {})
+    attach_timings(diagnostics)
+    scenario_context["analysis_diagnostics"] = diagnostics
+    scenario_context["analysis_type"] = analysis_type
+    scenario_context.setdefault("coverage", diagnostics.get("coverage"))
+    if recorder is not None:
+        await recorder.progress(
+            "analyst", 0.9, f"Сценарий «{analysis_type}»: результат сформирован"
+        )
+    return {
+        "context": scenario_context,
+        "analysis_result": update.get("analysis_result"),
+        "visualization": update.get("visualization"),
+        "next_agent": "visualizer",
+        "messages": update.get("messages", []),
+        "errors": update.get("errors", []),
+    }
+
+
+async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
+    """Реализация Analyst; тайминги операций активны в контексте."""
     context = dict(state.get("context") or {})
     territories = context.get("territories") or []
     period = context.get("period") or {}
@@ -745,6 +1161,11 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
 
     first = territories[0] if isinstance(territories[0], dict) else {}
     territory_name = str(first.get("name") or "Территория")
+    recorder = get_stage_recorder()
+    if recorder is not None:
+        await recorder.progress(
+            "analyst", 0.05, f"Определение границ территории «{territory_name}»"
+        )
     aoi = await _resolve_territory_aoi(first, territory_name)
     bbox = aoi.get("bbox")
     aoi_geometry = aoi.get("geometry")
@@ -772,9 +1193,10 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
     threshold = float(context.get("ndvi_threshold") or DEFAULT_NDVI_THRESHOLD)
     min_area_m2 = float(context.get("min_area_m2") or DEFAULT_MIN_AREA_M2)
 
-    start_scenes, end_scenes, period_selection = await _search_comparable_periods(
-        bbox, start_date, end_date
-    )
+    with measure_operation("period_search"):
+        start_scenes, end_scenes, period_selection = await _search_comparable_periods(
+            bbox, start_date, end_date
+        )
     if not start_scenes or not end_scenes:
         return _fail(
             context,
@@ -792,11 +1214,31 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
             stage="stac_search",
         )
 
+    if recorder is not None:
+        await recorder.progress(
+            "analyst",
+            0.2,
+            (
+                "Сцены выбраны: "
+                f"{', '.join(period_selection.get('usedSceneDates', {}).get('start', [])) or '—'}"
+                " → "
+                f"{', '.join(period_selection.get('usedSceneDates', {}).get('end', [])) or '—'}"
+            ),
+            {"periodMethod": period_selection.get("method")},
+        )
+
     chunk_records: list[dict[str, Any]] = []
     accepted_by_key: dict[str, dict[str, Any]] = {}
     rejected_by_key: dict[str, dict[str, Any]] = {}
     failed_chunks: list[list[float]] = []
-    for chunk_bbox in _chunk_bboxes(bbox, ANALYSIS_CHUNK_SPAN_DEG):
+    chunk_bboxes = _chunk_bboxes(bbox, ANALYSIS_CHUNK_SPAN_DEG)
+    for chunk_index, chunk_bbox in enumerate(chunk_bboxes, start=1):
+        if recorder is not None:
+            await recorder.progress(
+                "analyst",
+                0.25 + 0.6 * (chunk_index - 1) / max(1, len(chunk_bboxes)),
+                f"Обработка участка {chunk_index} из {len(chunk_bboxes)}",
+            )
         try:
             start_result = await asyncio.wait_for(
                 _period_composite(start_scenes, chunk_bbox),
@@ -937,16 +1379,16 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
         chunk_cols = int(record["cols"])
         chunk_transform = record["start_grid"]["transform"]
         chunk_crs = record["start_grid"]["crs"]
-        chunk_aoi = (
-            np.ones((chunk_rows, chunk_cols), dtype=bool)
-            if "bbox_polygon" in aoi_source
-            else _aoi_mask(
-                aoi_geometry,
-                chunk_transform,
-                (chunk_rows, chunk_cols),
-                chunk_crs,
-            )
-        )
+        if "bbox_polygon" in aoi_source:
+            chunk_aoi = np.ones((chunk_rows, chunk_cols), dtype=bool)
+        else:
+            with measure_operation("mask"):
+                chunk_aoi = _aoi_mask(
+                    aoi_geometry,
+                    chunk_transform,
+                    (chunk_rows, chunk_cols),
+                    chunk_crs,
+                )
         chunk_valid_start = ~np.isnan(record["start_ndvi"]) & chunk_aoi
         chunk_valid_end = ~np.isnan(record["end_ndvi"]) & chunk_aoi
         chunk_shared = chunk_valid_start & chunk_valid_end
@@ -956,8 +1398,8 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
         shared_pixels += int(chunk_shared.sum())
         if not chunk_shared.any():
             continue
-        zones.extend(
-            build_change_zones(
+        with measure_operation("vectorize"):
+            chunk_zones = build_change_zones(
                 dict(
                     zip(
                         ("retained", "lost", "new"),
@@ -978,7 +1420,7 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
                 territory_name,
                 min_area_m2,
             )
-        )
+        zones.extend(chunk_zones)
     if failed_chunks:
         # Часть участков не обработана: считаем полную площадь AOI по общей
         # сетке, чтобы не занизить unknown и не завысить покрытие.
@@ -1069,6 +1511,24 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
             "территории; необработанные участки входят в unknown. "
             "Площади зон считает PostGIS после фильтрации min_area."
         ),
+        "stages": {
+            "scenesSearched": len(start_scenes) + len(end_scenes),
+            "scenesAccepted": len(start_ok) + len(end_ok),
+            "scenesRejected": len(rejected_by_key),
+            "validStartPixels": valid_start_pixels,
+            "validEndPixels": valid_end_pixels,
+            "sharedValidPixels": shared_pixels,
+            "aoiPixels": total_pixels,
+            "bboxPixels": bbox_pixels,
+            "processedChunks": len(chunk_records),
+            "totalChunks": len(chunk_records) + len(failed_chunks),
+            "requestedCoverage": period_selection.get("requestedCoverage"),
+            "usedCoverage": period_selection.get("usedCoverage"),
+            "note": (
+                "Покрытие измеряется последовательно: поиск сцен → валидные "
+                "пиксели SCL → объединённый композит → маска AOI."
+            ),
+        },
     }
     start_scene_ids = [item.get("sceneId") for item in start_ok]
     end_scene_ids = [item.get("sceneId") for item in end_ok]
@@ -1274,7 +1734,12 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
         )
 
     # Зоны уже собраны по участкам (с AOI-маской).
+    if recorder is not None:
+        await recorder.progress(
+            "analyst", 0.9, "Формирование зон изменений"
+        )
     if not zones:
+        attach_timings(diagnostics)
         context.update(
             {
                 "change_zones": [],
@@ -1311,6 +1776,7 @@ async def analyst_node(state: dict[str, Any]) -> dict[str, Any]:
         )
         for change_class in _CHANGE_CLASSES
     }
+    attach_timings(diagnostics)
     context.update(
         {
             "change_zones": zones,
@@ -1373,33 +1839,42 @@ async def _read_scene_ndvi(
     scl_scale, scl_offset, scl_source = _band_scaling(scene, "scl", SCL_SCALE)
     async with semaphore:
         try:
-            red, transform = await asyncio.to_thread(
-                _read_band_window,
-                red_url,
-                bbox_tuple,
-                red_scale,
-                None,
-                red_offset,
-            )
-            if red.size == 0:
+            # RED и NIR — обе 10-метровые полосы, их можно читать параллельно.
+            # SCL (20 м) приводится к сетке RED после этого.
+            with measure_operation("raster_read"):
+                red_task = asyncio.to_thread(
+                    _read_band_window,
+                    red_url,
+                    bbox_tuple,
+                    red_scale,
+                    None,
+                    red_offset,
+                )
+                nir_task = asyncio.to_thread(
+                    _read_band_window,
+                    nir_url,
+                    bbox_tuple,
+                    nir_scale,
+                    None,
+                    nir_offset,
+                )
+                red_result, nir_result = await asyncio.gather(red_task, nir_task)
+            red, transform = red_result
+            nir, _ = nir_result
+            if red.size == 0 or nir.size == 0:
                 return None
-            out_shape = (int(red.shape[0]), int(red.shape[1]))
-            nir, _ = await asyncio.to_thread(
-                _read_band_window,
-                nir_url,
-                bbox_tuple,
-                nir_scale,
-                out_shape,
-                nir_offset,
-            )
-            scl, _ = await asyncio.to_thread(
-                _read_band_window,
-                scl_url,
-                bbox_tuple,
-                scl_scale,
-                out_shape,
-                scl_offset,
-            )
+            rows = min(red.shape[0], nir.shape[0])
+            cols = min(red.shape[1], nir.shape[1])
+            out_shape = (int(rows), int(cols))
+            with measure_operation("raster_read"):
+                scl, _ = await asyncio.to_thread(
+                    _read_band_window,
+                    scl_url,
+                    bbox_tuple,
+                    scl_scale,
+                    out_shape,
+                    scl_offset,
+                )
         except Exception as exc:  # noqa: BLE001 — одна сцена не роняет анализ
             logger.warning(
                 "Analyst: сцена %s не прочитана: %s",
@@ -1413,14 +1888,16 @@ async def _read_scene_ndvi(
     if rows <= 0 or cols <= 0:
         return None
 
-    red_data = red[:rows, :cols].astype(np.float32)
-    nir_data = nir[:rows, :cols].astype(np.float32)
-    scl_data = scl[:rows, :cols]
-    invalid = mask_scl(scl_data)
-    red_data = np.where(invalid, np.nan, red_data)
-    nir_data = np.where(invalid, np.nan, nir_data)
-    ndvi = calculate_ndvi(red_data, nir_data)
-    ndvi = np.where(invalid, np.nan, ndvi).astype(np.float32)
+    with measure_operation("mask"):
+        red_data = red[:rows, :cols].astype(np.float32)
+        nir_data = nir[:rows, :cols].astype(np.float32)
+        scl_data = scl[:rows, :cols]
+        invalid = mask_scl(scl_data)
+        red_data = np.where(invalid, np.nan, red_data)
+        nir_data = np.where(invalid, np.nan, nir_data)
+    with measure_operation("indices"):
+        ndvi = calculate_ndvi(red_data, nir_data)
+        ndvi = np.where(invalid, np.nan, ndvi).astype(np.float32)
 
     crs: str | None = None
     proj_epsg = scene.get("proj_epsg")
@@ -1509,9 +1986,10 @@ async def _period_composite(
 ]:
     """Строит медианный NDVI-композит и проверяет единую сетку периода."""
     semaphore = asyncio.Semaphore(_BAND_READ_CONCURRENCY)
-    results = await asyncio.gather(
-        *(_read_scene_ndvi(scene, bbox, semaphore) for scene in scenes)
-    )
+    with measure_operation("scene_read"):
+        results = await asyncio.gather(
+            *(_read_scene_ndvi(scene, bbox, semaphore) for scene in scenes)
+        )
     accepted: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
     valid: list[dict[str, Any]] = []
@@ -1556,23 +2034,94 @@ async def _period_composite(
             continue
         compatible.append(item)
 
-    rows = min(int(item["ndvi"].shape[0]) for item in compatible)
-    cols = min(int(item["ndvi"].shape[1]) for item in compatible)
-    if rows <= 0 or cols <= 0:
+    # Все сцены периода приводятся к общей сетке: min(rows)/min(cols) молча
+    # обрезал композит до пересечения окон, а разные MGRS-тайлы давали
+    # смещение на пиксель. Границы берутся как объединение окон сцен.
+    ref_a = abs(float(reference_transform.a))
+    ref_e = abs(float(reference_transform.e))
+    if ref_a <= 0 or ref_e <= 0:
+        return None, None, accepted, rejected
+    left = min(float(item["transform"].c) for item in compatible)
+    top = max(float(item["transform"].f) for item in compatible)
+    right = max(
+        float(item["transform"].c) + float(item["transform"].a) * item["ndvi"].shape[1]
+        for item in compatible
+    )
+    bottom = min(
+        float(item["transform"].f) + float(item["transform"].e) * item["ndvi"].shape[0]
+        for item in compatible
+    )
+    rows = max(1, int(math.ceil((top - bottom) / ref_e)))
+    cols = max(1, int(math.ceil((right - left) / ref_a)))
+    target_transform = Affine(ref_a, 0.0, left, 0.0, -ref_e, top)
+    target_shape = (rows, cols)
+
+    aligned: list[np.ndarray] = []
+    projected = 0
+    for item in compatible:
+        transform = item["transform"]
+        source = item["ndvi"]
+        same_grid = (
+            source.shape == target_shape
+            and abs(float(transform.c) - left) <= ref_a * 1e-6
+            and abs(float(transform.f) - top) <= ref_e * 1e-6
+        )
+        if same_grid:
+            aligned.append(source[:rows, :cols])
+            continue
+        try:
+            with measure_operation("reproject"):
+                warped = await asyncio.to_thread(
+                    reproject_to_grid,
+                    source,
+                    src_transform=transform,
+                    src_crs=item["crs"],
+                    dst_transform=target_transform,
+                    dst_crs=reference["crs"],
+                    dst_shape=target_shape,
+                    resampling=Resampling.bilinear,
+                )
+        except Exception:  # noqa: BLE001 — одна сцена не должна ломать период
+            logger.warning(
+                "Analyst: не удалось привести сцену %s к сетке периода",
+                item["scene"].get("id"),
+                exc_info=True,
+            )
+            rejected.append(
+                {
+                    **_scene_meta(item["scene"]),
+                    "reason": "grid_alignment_error",
+                }
+            )
+            continue
+        projected += 1
+        aligned.append(warped)
+    if not aligned:
         return None, None, accepted, rejected
     # accepted = только сцены, реально вошедшие в композит (их видит preview).
-    accepted = [_scene_meta(item["scene"]) for item in compatible]
-    arrays = [item["ndvi"][:rows, :cols] for item in compatible]
-    composite = median_composite(arrays)
+    accepted = [
+        _scene_meta(item["scene"])
+        for item in compatible
+        if item["scene"].get("id") not in {
+            rejected_item.get("sceneId") for rejected_item in rejected
+        }
+    ]
+    with measure_operation("composite"):
+        composite = median_composite(aligned)
     grid = {
-        "transform": reference_transform,
+        "transform": target_transform,
         "crs": reference["crs"],
-        "shape": (rows, cols),
+        "shape": target_shape,
         "info": _grid_public(
-            reference_transform,
+            target_transform,
             reference["crs"],
-            (rows, cols),
+            target_shape,
         ),
+        "alignment": {
+            "mode": "union_extent",
+            "scenes": len(compatible),
+            "reprojected": projected,
+        },
         "scaling": reference.get("scaling"),
     }
     return composite, grid, accepted, rejected
@@ -1618,6 +2167,7 @@ def _fail(
             },
         )
     context["analysis_diagnostics"] = merged
+    attach_timings(merged)
     context["coverage"] = merged.get("coverage")
     context["analysis_failure"] = failure
     context["analysis_sufficient"] = False

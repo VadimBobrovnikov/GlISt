@@ -4,6 +4,7 @@ Provides functions to search for satellite imagery via STAC API
 using pystac-client, with cloud cover filtering and metadata extraction.
 """
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -271,7 +272,7 @@ def _search_sentinel2_scenes_sync(
             f"{_rfc3339(start_date)}"
             f"/{_rfc3339(end_date, end_of_day=True)}"
         ),
-        "limit": min(max(limit, 5), 20),
+        "limit": min(max(limit, 5), 100),
         "query": json.dumps({"eo:cloud_cover": {"lt": max_cloud_cover}}),
         # Без сортировки Earth Search отдаёт последние сцены, и ясные
         # более ранние (например, сентябрьские) теряются из-за limit.
@@ -338,6 +339,29 @@ def _search_sentinel2_scenes_sync(
             "green_url": green_url,
             "blue_url": blue_url,
         }
+        # Границы сцены нужны Analyst: выбор только по облачности приводил к
+        # набору сцен одного MGRS-тайла, которые физически не покрывают AOI.
+        raw_bbox = item.get("bbox")
+        if isinstance(raw_bbox, list) and len(raw_bbox) in (4, 6):
+            try:
+                if len(raw_bbox) == 4:
+                    scene["bbox"] = [float(value) for value in raw_bbox]
+                else:
+                    scene["bbox"] = [
+                        float(raw_bbox[0]),
+                        float(raw_bbox[1]),
+                        float(raw_bbox[3]),
+                        float(raw_bbox[4]),
+                    ]
+            except (TypeError, ValueError):
+                pass
+        if scene.get("proj_epsg") is None:
+            # Earth Search всё чаще отдаёт proj:code вместо proj:epsg.
+            proj_code = properties.get("proj:code")
+            if isinstance(proj_code, str) and proj_code.upper().startswith("EPSG:"):
+                with contextlib.suppress(ValueError):
+                    scene["proj_epsg"] = int(proj_code.split(":", 1)[1])
+
         boa_dn = properties.get(
             "s2:boa_add_offset", properties.get("boa_add_offset")
         )
