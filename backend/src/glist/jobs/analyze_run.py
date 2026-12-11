@@ -43,6 +43,7 @@ from glist.services.run_service import (
     STATUS_PROCESSING,
 )
 from glist.trace.events import EventPublisher
+from glist.trace.run_trace import run_trace
 
 logger = logging.getLogger("glist.jobs.analyze_run")
 
@@ -106,13 +107,15 @@ def _attach_agent_timings(
     diagnostics = _as_dict(context.get("analysis_diagnostics"))
     diagnostics["agentTimingsMs"] = timings
     diagnostics["agentCalls"] = calls
+    operation_timings = _as_dict(diagnostics.get("timings"))
     context["analysis_diagnostics"] = diagnostics
     graph_result["context"] = context
     logger.info(
-        "agent timings run_id=%s timings_ms=%s calls=%s",
+        "agent timings run_id=%s timings_ms=%s calls=%s operations_ms=%s",
         run_id,
         json.dumps(timings, ensure_ascii=False, sort_keys=True),
         json.dumps(calls, ensure_ascii=False, sort_keys=True),
+        json.dumps(operation_timings, ensure_ascii=False, sort_keys=True),
     )
     return graph_result
 
@@ -142,6 +145,7 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
         language = "ru"
         analysis_context: dict[str, Any] = {}
         analysis_type: AnalysisType = DEFAULT_ANALYSIS_TYPE
+        trace_id = run_id
 
         # Переводим запуск «в обработке» и читаем текст запроса для графа.
         async with get_session_ctx() as session:
@@ -170,6 +174,7 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
                     analysis_context["min_area_m2"] = min_area
             run.status = STATUS_PROCESSING
             run.started_at = datetime.now(UTC)
+            trace_id = run.trace_id
             # Сценарий берём из записи запуска (он скопирован из запроса при
             # создании) и передаём в состояние графа без домысливания.
             analysis_type = parse_analysis_type(run.analysis_type) or DEFAULT_ANALYSIS_TYPE
@@ -193,18 +198,31 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
             "messages": [],
         }
 
-        if analysis_type == AnalysisType.VEGETATION_CHANGE:
-            # Базовый сценарий: прежний граф NDVI без изменений поведения.
-            graph = build_graph()
-            with stage_recorder(run_uuid):
-                graph_result: dict[str, Any] = await graph.ainvoke(initial_state)
-        else:
-            graph_result = await _run_scenario_pipeline(analysis_type, initial_state)
+        # Все сценарии проходят один жизненный цикл Researcher → Analyst →
+        # Visualizer → Validator → Finalize; Analyst выбирает алгоритм по типу.
+        graph = build_graph()
+        try:
+            with run_trace(
+                run_id=run_id,
+                trace_id=trace_id,
+                query_text=query_text,
+                analysis_type=analysis_type.value,
+            ) as active_trace:
+                with stage_recorder(run_uuid):
+                    graph_result: dict[str, Any] = await graph.ainvoke(initial_state)
 
-        graph_result = _attach_agent_timings(graph_result, run_id)
-
-        validation = _as_dict(graph_result.get("validation"))
-        passed = str(validation.get("outcome") or "failed") == "passed"
+                graph_result = _attach_agent_timings(graph_result, run_id)
+                validation = _as_dict(graph_result.get("validation"))
+                passed = str(validation.get("outcome") or "failed") == "passed"
+                active_trace.finish(
+                    "completed" if passed else "failed",
+                    None
+                    if passed
+                    else "; ".join(str(item) for item in validation.get("reasons", [])),
+                )
+        except Exception:
+            logger.exception("Ошибка графа анализа run_id=%s", run_id)
+            raise
 
         async with get_session_ctx() as session:
             run = await session.get(AnalysisRun, run_uuid)
@@ -637,27 +655,33 @@ async def _save_territories(
             zones_count += 1
         await session.flush()
 
-        stats_rows = (
-            await session.execute(
-                select(  # type: ignore[call-overload]
-                    ChangeZone.change_class,
-                    func.coalesce(func.sum(ChangeZone.area_km2), 0),
-                )
-                .where(
-                    ChangeZone.result_territory_id == territory.id
-                )
-                .group_by(ChangeZone.change_class)
-            )
-        ).all()
         area_by_class: dict[str, Decimal] = {
             "retained": Decimal("0"),
             "lost": Decimal("0"),
             "new": Decimal("0"),
         }
-        for change_class, area_value in stats_rows:
-            key = str(change_class)
-            if key in area_by_class:
-                area_by_class[key] = Decimal(str(area_value))
+        # Площадь считается по объединению полигонов класса, а не по сумме
+        # площадей: соседние участки/дубликаты на швах иначе учитывались бы
+        # дважды, и карта показывала бы наложение зон одного класса.
+        for change_class in area_by_class:
+            union_geom = func.ST_Multi(
+                func.ST_CollectionExtract(
+                    func.ST_MakeValid(func.ST_Union(ChangeZone.geom)),
+                    3,
+                )
+            )
+            area_value = await session.scalar(
+                select(
+                    func.coalesce(
+                        func.ST_Area(union_geom.cast(Geography)),
+                        0,
+                    )
+                ).where(
+                    ChangeZone.result_territory_id == territory.id,  # type: ignore[arg-type]
+                    ChangeZone.change_class == change_class,  # type: ignore[arg-type]
+                )
+            )
+            area_by_class[change_class] = Decimal(str(area_value or 0))
 
         territory.retained_area_km2 = area_by_class["retained"]
         territory.lost_area_km2 = area_by_class["lost"]

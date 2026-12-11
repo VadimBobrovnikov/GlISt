@@ -69,25 +69,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
   /// поэтому экран показывал «Validator в процессе» даже когда запуск
   /// стоял в очереди или валидатор уже завершился.
   double get _progress {
-    if (_finished) {
-      return 1;
-    }
     final Run? run = _run;
     if (run == null) {
-      return 0.05;
+      return 0;
     }
-    if (run.status == RunStatus.completed ||
-        run.status == RunStatus.validationFailed) {
+    if (run.status == RunStatus.completed) {
       return 1;
     }
     final int total = _agentKeys.length;
-    final int completed = _agentKeys
-        .where((String key) => _stateForAgent(key) == _StageState.completed)
-        .length;
     if (total == 0) {
-      return 0.05;
+      return 0;
     }
-    return (0.05 + 0.9 * completed / total).clamp(0.05, 0.95);
+    double measured = 0;
+    for (final String key in _agentKeys) {
+      final _StageState state = _stateForAgent(key);
+      if (state == _StageState.completed) {
+        measured += 1;
+      } else if (state == _StageState.running) {
+        measured += _stageProgress(key) ?? 0;
+      }
+    }
+    return (0.02 + 0.96 * measured / total).clamp(0.02, 0.98);
   }
 
   /// Пока сервер не вернул ни одного этапа, прогресс неопределённый.
@@ -96,13 +98,45 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (run == null || _finished) {
       return false;
     }
-    if (run.status == RunStatus.completed ||
-        run.status == RunStatus.validationFailed ||
-        run.status == RunStatus.error ||
-        run.status == RunStatus.noData) {
+    if (_isTerminal(run.status)) {
       return false;
     }
     return run.stages.isEmpty;
+  }
+
+  bool _isTerminal(RunStatus status) {
+    return status == RunStatus.completed ||
+        status == RunStatus.validationFailed ||
+        status == RunStatus.error ||
+        status == RunStatus.noData;
+  }
+
+  /// Понятная подпись состояния вместо фиксированного «выполняется…».
+  String get _statusLabel {
+    final Run? run = _run;
+    if (run == null) {
+      return 'получение состояния…';
+    }
+    switch (run.status) {
+      case RunStatus.waiting:
+        final int? position = run.queuePosition;
+        return position == null ? 'в очереди' : 'в очереди: позиция $position';
+      case RunStatus.processing:
+        if (run.attemptCount > 0) {
+          return 'повторная попытка ${run.attemptCount + 1}';
+        }
+        return 'выполняется…';
+      case RunStatus.completed:
+        return 'завершено';
+      case RunStatus.validationFailed:
+        return 'результат отклонён проверкой';
+      case RunStatus.noData:
+        return 'данные недоступны';
+      case RunStatus.error:
+        return 'ошибка';
+      case RunStatus.unknown:
+        return 'неизвестный статус';
+    }
   }
 
   Future<void> _poll() async {
@@ -167,16 +201,24 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return _allAgentKeys.take(total).toList(growable: false);
   }
 
+  /// Последний фактический этап агента (при повторной попытке — новый).
+  RunStage? _lastStage(String key) {
+    RunStage? last;
+    for (final RunStage stage in _run?.stages ?? const <RunStage>[]) {
+      if (stage.agent == key) {
+        last = stage;
+      }
+    }
+    return last;
+  }
+
   /// Состояние агента по последнему фактическому этапу из API.
   _StageState _stateForAgent(String key) {
-    final List<RunStage> stages = <RunStage>[
-      for (final RunStage stage in _run?.stages ?? const <RunStage>[])
-        if (stage.agent == key) stage,
-    ];
-    if (stages.isEmpty) {
+    final RunStage? stage = _lastStage(key);
+    if (stage == null) {
       return _StageState.waiting;
     }
-    switch (stages.last.status) {
+    switch (stage.status) {
       case 'completed':
       case 'skipped':
         return _StageState.completed;
@@ -189,6 +231,25 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
+  /// Измеримый прогресс подэтапа; `null` — индикатор неопределённый.
+  double? _stageProgress(String key) {
+    final RunStage? stage = _lastStage(key);
+    if (stage == null) {
+      return 0;
+    }
+    if (stage.status == 'completed' || stage.status == 'skipped') {
+      return 1;
+    }
+    if (stage.status == 'failed') {
+      return 0;
+    }
+    final Object? value = stage.details['progress'];
+    if (value is num) {
+      return value.toDouble().clamp(0.0, 1.0);
+    }
+    return null;
+  }
+
   _StageState _stageState(int index) {
     final List<String> keys = _agentKeys;
     if (index < 0 || index >= keys.length) {
@@ -198,14 +259,29 @@ class _ProgressScreenState extends State<ProgressScreen> {
   }
 
   String _stageLog(int index, _StageState state) {
+    final List<String> keys = _agentKeys;
+    final RunStage? stage =
+        index >= 0 && index < keys.length ? _lastStage(keys[index]) : null;
+    final Object? operation = stage?.details['operation'];
     switch (state) {
       case _StageState.completed:
         return 'Этап завершён';
       case _StageState.running:
-        return 'Агент обрабатывает данные…';
+        return operation is String && operation.isNotEmpty
+            ? operation
+            : 'Агент обрабатывает данные…';
       case _StageState.failed:
-        return 'Этап прерван';
+        final Object? error = stage?.details['error'];
+        return error is String && error.isNotEmpty
+            ? 'Этап прерван: $error'
+            : 'Этап прерван';
       case _StageState.waiting:
+        if (_run?.status == RunStatus.waiting) {
+          final int? position = _run?.queuePosition;
+          return position == null
+              ? 'Запуск в очереди'
+              : 'Запуск в очереди: позиция $position';
+        }
         return 'Ожидание предыдущего агента';
     }
   }
@@ -239,12 +315,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       ),
                       Text(
                         _indeterminate
-                            ? 'выполняется…'
-                            : '${(_progress * 100).round()}%',
+                            ? _statusLabel
+                            : '${(_progress * 100).round()}% · $_statusLabel',
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.w700,
-                          fontSize: 20,
+                          fontSize: 16,
                         ),
                       ),
                     ],
@@ -260,9 +336,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Агенты последовательно обрабатывают данные',
-                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                  Text(
+                    _run?.attemptCount != null && (_run?.attemptCount ?? 0) > 0
+                        ? 'Агенты последовательно обрабатывают данные; '
+                            'выполняется повторная попытка после сбоя'
+                        : 'Агенты последовательно обрабатывают данные',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                   const SizedBox(height: 20),
                   if (failed) _buildError() else _buildAgents(),
@@ -318,11 +397,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
           runSpacing: 16,
           children: List<Widget>.generate(agents.length, (int index) {
             final _StageState state = _stageState(index);
-            final double stageProgress = state == _StageState.completed
-                ? 1
-                : state == _StageState.running
-                    ? 0.6
-                    : 0;
+            final List<String> keys = _agentKeys;
+            final double? stageProgress =
+                index < keys.length ? _stageProgress(keys[index]) : 0;
             return SizedBox(
               width: cardWidth,
               child: _AgentCard(
@@ -444,7 +521,7 @@ class _AgentCard extends StatelessWidget {
   final _AgentSpec spec;
   final _StageState state;
   final String logText;
-  final double progress;
+  final double? progress;
 
   Color get _badgeBackground {
     switch (state) {

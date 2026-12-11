@@ -19,6 +19,7 @@ from glist.agents.stages import get_stage_recorder
 from glist.agents.state import AgentState
 from glist.agents.validator import validator_node
 from glist.agents.visualizer import visualizer_node
+from glist.trace.run_trace import get_run_trace
 
 logger = logging.getLogger("glist.agents.timings")
 
@@ -36,22 +37,36 @@ def _instrument(name: str, node: NodeFn) -> Any:
     async def wrapper(state: dict[str, Any]) -> dict[str, Any]:
         recorder = get_stage_recorder()
         stage_id = await recorder.start(name) if recorder is not None else None
+        trace = get_run_trace()
+        span_id = (
+            await trace.start_span(name, {"agent": name}) if trace is not None else None
+        )
         started = time.perf_counter()
         try:
             update = await node(state)
-        except Exception:
+        except Exception as exc:
             duration_ms = round((time.perf_counter() - started) * 1000, 1)
             if recorder is not None and stage_id is not None:
                 await recorder.finish(
-                    stage_id, "failed", {"durationMs": duration_ms}
+                    stage_id,
+                    "failed",
+                    {"durationMs": duration_ms, "error": str(exc)[:300]},
                 )
             logger.exception(
                 "agent=%s duration_ms=%s status=failed", name, duration_ms
             )
+            if trace is not None:
+                await trace.finish_span(
+                    span_id, "failed", duration_ms, {"error": str(exc)[:300]}
+                )
             raise
         duration_ms = round((time.perf_counter() - started) * 1000, 1)
         if recorder is not None and stage_id is not None:
-            await recorder.finish(stage_id, "completed", {"durationMs": duration_ms})
+            await recorder.finish(
+                stage_id,
+                "completed",
+                {"durationMs": duration_ms, "progress": 1.0},
+            )
 
         context = dict(state.get("context") or {})
         context.update(update.get("context") or {})
@@ -68,6 +83,8 @@ def _instrument(name: str, node: NodeFn) -> Any:
             duration_ms,
             calls[name],
         )
+        if trace is not None:
+            await trace.finish_span(span_id, "completed", duration_ms)
         return update
 
     return wrapper

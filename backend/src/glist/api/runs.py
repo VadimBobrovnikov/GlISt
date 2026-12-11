@@ -12,6 +12,7 @@ import uuid
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from geoalchemy2 import Geography
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -182,7 +183,7 @@ async def get_run(  # noqa: B008
 @router.get("/runs/{runId}/zones", tags=["runs"])
 async def get_run_zones(  # noqa: B008
     runId: uuid.UUID,
-    dissolve: bool = False,
+    dissolve: bool = True,
     limit: int = 300,
     session: AsyncSession = Depends(get_session),  # noqa: B008
     current_user: dict[str, Any] = Depends(get_current_user),  # noqa: B008
@@ -224,20 +225,23 @@ async def get_run_zones(  # noqa: B008
     features: list[dict[str, Any]] = []
     zones_total = total_zones
     if dissolve:
+        union_geom = func.ST_Multi(
+            func.ST_CollectionExtract(
+                func.ST_MakeValid(func.ST_Union(ChangeZone.geom)),
+                3,
+            )
+        )
         grouped_rows = (
             await session.execute(
                 select(  # type: ignore[call-overload]
                     ResultTerritory.territory_name,
                     ChangeZone.change_class,
-                    func.coalesce(func.sum(ChangeZone.area_km2), 0).label(
-                        "area_km2"
-                    ),
-                    func.count().label("zones_count"),
+                    (
+                        func.ST_Area(union_geom.cast(Geography)) / 1000000.0
+                    ).label("area_km2"),
+                    func.ST_NumGeometries(union_geom).label("zones_count"),
                     func.ST_AsGeoJSON(
-                        func.ST_SimplifyPreserveTopology(
-                            func.ST_Multi(func.ST_Union(ChangeZone.geom)),
-                            0.0002,
-                        )
+                        func.ST_SimplifyPreserveTopology(union_geom, 0.0002)
                     ).label("geojson"),
                 )
                 .join(

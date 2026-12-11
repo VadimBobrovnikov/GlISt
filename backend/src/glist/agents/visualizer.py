@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from glist.agents.researcher import _generate_traced
 from glist.llm import get_llm_provider
 from glist.llm.provider import LLMProvider
 
@@ -25,6 +26,33 @@ async def visualizer_node(
     При ошибке LLM остаётся детерминированное объяснение.
     """
     context = dict(state.get("context") or {})
+    analysis_type = str(context.get("analysis_type") or "vegetation_change")
+    if analysis_type != "vegetation_change":
+        # Сценарии уже сформировали детерминированное объяснение. Дополнительный
+        # LLM-вызов здесь не нужен и только увеличивал бы время анализа.
+        existing = state.get("visualization") or {}
+        summary_text = str(
+            context.get("summary_text")
+            or (existing.get("summary_text") if isinstance(existing, dict) else "")
+            or "Анализ завершён."
+        )
+        explanation = str(
+            context.get("text_explanation")
+            or (existing.get("explanation_text") if isinstance(existing, dict) else "")
+            or summary_text
+        )
+        context["summary_text"] = summary_text
+        context["text_explanation"] = explanation
+        visualization = {
+            "summary_text": summary_text,
+            "explanation_text": explanation,
+            "change_zones": len(context.get("change_zones") or []),
+        }
+        return {
+            "context": context,
+            "visualization": visualization,
+            "next_agent": "validator",
+        }
     change_zones = context.get("change_zones") or []
     territories = context.get("territories") or []
     if not isinstance(change_zones, list) or not change_zones:
@@ -78,7 +106,12 @@ async def visualizer_node(
         f"статистика={context.get('aggregate', {})}."
     )
     try:
-        generated = await provider.generate(prompt, temperature=0.2)
+        generated = await _generate_traced(
+            provider,
+            prompt,
+            name="visualizer.explanation",
+            temperature=0.2,
+        )
         if generated.strip():
             explanation = generated.strip()
     except Exception as exc:  # noqa: BLE001 — ошибка LLM не должна ронять граф

@@ -10,12 +10,15 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from glist.config import get_settings
 from glist.llm import get_llm_provider
 from glist.llm.provider import LLMProvider
 from glist.tools.geocode import normalize_name, normalize_object_type
+from glist.trace.run_trace import get_run_trace
 
 logger = logging.getLogger("glist.agents.researcher")
 
@@ -81,6 +84,40 @@ _OBJECT_TYPE_WORDS = {
     "остров": "island",
     "парк": "park",
 }
+
+
+async def _generate_traced(
+    provider: LLMProvider,
+    prompt: str,
+    *,
+    name: str,
+    temperature: float,
+) -> str:
+    """Вызов LLM с best-effort трассировкой (без полного промпта)."""
+    trace = get_run_trace()
+    started = time.perf_counter()
+    try:
+        response = await provider.generate(prompt, temperature=temperature)
+    except Exception as exc:
+        if trace is not None:
+            await trace.record_generation(
+                name=name,
+                model=get_settings().llm_model,
+                input_length=len(prompt),
+                output_length=0,
+                duration_ms=(time.perf_counter() - started) * 1000.0,
+                error=str(exc)[:300],
+            )
+        raise
+    if trace is not None:
+        await trace.record_generation(
+            name=name,
+            model=get_settings().llm_model,
+            input_length=len(prompt),
+            output_length=len(response),
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+        )
+    return response
 
 
 def _extract_json(text: str) -> dict[str, Any]:
@@ -301,8 +338,10 @@ async def extract_territory_params(
     provider = llm or get_llm_provider()
     parsed: dict[str, Any] = {}
     try:
-        response = await provider.generate(
+        response = await _generate_traced(
+            provider,
             _territory_prompt(query_text),
+            name="researcher.territory",
             temperature=0.0,
         )
         parsed = _extract_json(response)
@@ -358,7 +397,12 @@ async def researcher_node(
     provider = llm or get_llm_provider()
     parsed: dict[str, Any] = {}
     try:
-        response = await provider.generate(_build_prompt(query_text), temperature=0.0)
+        response = await _generate_traced(
+            provider,
+            _build_prompt(query_text),
+            name="researcher.params",
+            temperature=0.0,
+        )
         parsed = _extract_json(response)
     except Exception as exc:  # noqa: BLE001 — ошибка LLM не должна ронять граф
         logger.warning("Researcher: ошибка LLM: %s", exc)

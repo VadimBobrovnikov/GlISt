@@ -176,6 +176,9 @@ List<List<LatLng>> _ringsFromPolygon(Object? coordinates) {
   return rings;
 }
 
+/// Режим просмотра карты: снимок «до», «после» или полигоны изменений.
+enum BeforeAfterMode { before, after, changes }
+
 /// Интерактивная карта результата анализа на OSM-тайлах (T068).
 ///
 /// Рисует зоны изменений из GeoJSON (retained / lost / new). Если готовая
@@ -206,10 +209,10 @@ class _MapViewState extends State<MapView> {
     ChangeClass.newZone,
   };
   ApiClient? _client;
-  bool _showPolygons = true;
+  bool _showPolygons = false;
   bool _showPreview = true;
   bool _showUnknown = false;
-  String _period = 'end';
+  BeforeAfterMode _viewMode = BeforeAfterMode.after;
   double _previewOpacity = 0.65;
   Map<String, dynamic>? _sample;
   String? _sampleError;
@@ -239,6 +242,31 @@ class _MapViewState extends State<MapView> {
     }
     final Object? items = scenes[period];
     return items is List<dynamic> && items.isNotEmpty;
+  }
+
+  /// Период снимка для текущего режима; в «Изменениях» снимок не нужен.
+  String get _previewPeriod =>
+      _viewMode == BeforeAfterMode.before ? 'start' : 'end';
+
+  bool get _showChanges => _viewMode == BeforeAfterMode.changes;
+
+  List<String> _datesFor(String period) {
+    final Object? actual = widget.result.diagnostics['actualDates'];
+    if (actual is Map<String, dynamic>) {
+      final Object? value = actual[period];
+      if (value is List<dynamic>) {
+        return value.whereType<String>().toList(growable: false);
+      }
+    }
+    final Object? dates = widget.result.diagnostics['dates'];
+    if (dates is Map<String, dynamic>) {
+      final Object? value = dates[period] ??
+          dates[period == 'start' ? 'baseline' : 'event'];
+      if (value is List<dynamic>) {
+        return value.whereType<String>().toList(growable: false);
+      }
+    }
+    return const <String>[];
   }
 
   double? get _sharedCoverage {
@@ -431,9 +459,11 @@ class _MapViewState extends State<MapView> {
       );
     }
     final LatLngBounds? previewBounds = _previewBounds;
+    final String previewPeriod = _previewPeriod;
     final bool previewAvailable = previewBounds != null &&
         _client != null &&
-        _hasScenes(_period);
+        !_showChanges &&
+        _hasScenes(previewPeriod);
     return Stack(
       children: <Widget>[
         FlutterMap(
@@ -451,7 +481,7 @@ class _MapViewState extends State<MapView> {
                   OverlayImage(
                     bounds: previewBounds,
                     imageProvider: NetworkImage(
-                      _client!.previewUrl(widget.result.runId, _period),
+                      _client!.previewUrl(widget.result.runId, previewPeriod),
                     ),
                     opacity: _previewOpacity,
                   ),
@@ -473,7 +503,8 @@ class _MapViewState extends State<MapView> {
                   ),
                 ],
               ),
-            if (_showPolygons) PolygonLayer(polygons: polygons),
+            if ((_showPolygons || _showChanges) && polygons.isNotEmpty)
+              PolygonLayer(polygons: polygons),
             if (aoiPolygons.isNotEmpty) PolygonLayer(polygons: aoiPolygons),
           ],
         ),
@@ -548,18 +579,13 @@ class _MapViewState extends State<MapView> {
   }
 
   Widget _dataControls() {
-    final Object? datesValue = widget.result.diagnostics['actualDates'];
-    final Map<String, dynamic> dates = datesValue is Map<String, dynamic>
-        ? datesValue
-        : <String, dynamic>{};
-    final String before = dates['start'] is List<dynamic>
-        ? (dates['start'] as List<dynamic>).whereType<String>().join(', ')
-        : '';
-    final String after = dates['end'] is List<dynamic>
-        ? (dates['end'] as List<dynamic>).whereType<String>().join(', ')
-        : '';
+    final String before = _datesFor('start').join(', ');
+    final String after = _datesFor('end').join(', ');
     final bool hasStart = _hasScenes('start');
     final bool hasEnd = _hasScenes('end');
+    final String modeDates = _viewMode == BeforeAfterMode.before
+        ? before
+        : after;
     return Container(
       width: 230,
       padding: const EdgeInsets.all(12),
@@ -596,21 +622,34 @@ class _MapViewState extends State<MapView> {
             children: <Widget>[
               ChoiceChip(
                 label: const Text('До', style: TextStyle(fontSize: 11)),
-                selected: _period == 'start',
+                selected: _viewMode == BeforeAfterMode.before,
                 onSelected: hasStart
-                    ? (_) => setState(() => _period = 'start')
+                    ? (_) => setState(() => _viewMode = BeforeAfterMode.before)
                     : null,
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               ChoiceChip(
                 label: const Text('После', style: TextStyle(fontSize: 11)),
-                selected: _period == 'end',
+                selected: _viewMode == BeforeAfterMode.after,
                 onSelected: hasEnd
-                    ? (_) => setState(() => _period = 'end')
+                    ? (_) => setState(() => _viewMode = BeforeAfterMode.after)
                     : null,
+              ),
+              const SizedBox(width: 4),
+              ChoiceChip(
+                label: const Text('Изменения', style: TextStyle(fontSize: 11)),
+                selected: _viewMode == BeforeAfterMode.changes,
+                onSelected: (_) =>
+                    setState(() => _viewMode = BeforeAfterMode.changes),
               ),
             ],
           ),
+          if (_viewMode != BeforeAfterMode.changes)
+            Text(
+              '${_viewMode == BeforeAfterMode.before ? 'Снимок до' : 'Снимок после'}: '
+              '${modeDates.isEmpty ? 'даты недоступны' : modeDates}',
+              style: const TextStyle(fontSize: 10, color: AppColors.muted),
+            ),
           _switchRow(
             'Полигоны',
             _showPolygons,

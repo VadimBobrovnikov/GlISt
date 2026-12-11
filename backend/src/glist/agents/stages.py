@@ -62,6 +62,8 @@ class StageRecorder:
     def __init__(self, run_id: UUID, attempt_no: int = 0) -> None:
         self.run_id = run_id
         self.attempt_no = attempt_no
+        self._stage_ids: dict[str, UUID] = {}
+        self._last_progress: dict[str, float] = {}
 
     async def start(self, agent: str) -> UUID | None:
         """Создаёт этап со статусом ``running`` и возвращает его id."""
@@ -77,12 +79,45 @@ class StageRecorder:
                     description=description,
                     status="running",
                     attempt_no=self.attempt_no,
+                    details={"progress": 0.0, "operation": description},
                 )
                 await session.commit()
+                self._stage_ids[agent] = stage.id
+                self._last_progress[agent] = 0.0
                 return stage.id
         except Exception:  # noqa: BLE001 — телеметрия не должна ломать анализ
             logger.exception("Не удалось записать начало этапа %s", agent)
             return None
+
+    async def progress(
+        self,
+        agent: str,
+        value: float,
+        operation: str,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        """Сохраняет фактический прогресс этапа для экрана выполнения.
+
+        Вызывается из узлов, когда известны измеримые подэтапы (прочитанные
+        сцены, обработанные участки). Проценты не наращиваются таймером: если
+        значение не изменилось, запись пропускается.
+        """
+        stage_id = self._stage_ids.get(agent)
+        if stage_id is None:
+            return
+        clamped = max(0.0, min(1.0, float(value)))
+        if abs(clamped - self._last_progress.get(agent, -1.0)) < 0.02:
+            return
+        self._last_progress[agent] = clamped
+        details: dict[str, Any] = {"progress": clamped, "operation": operation}
+        if extra:
+            details.update(extra)
+        try:
+            async with get_session_ctx() as session:
+                await update_run_stage(session, stage_id, status="running", details=details)
+                await session.commit()
+        except Exception:  # noqa: BLE001
+            logger.warning("Не удалось обновить прогресс этапа %s", agent)
 
     async def finish(
         self,
@@ -99,6 +134,13 @@ class StageRecorder:
                 await session.commit()
         except Exception:  # noqa: BLE001
             logger.exception("Не удалось обновить этап %s", stage_id)
+
+    def agent_for_stage(self, stage_id: UUID) -> str | None:
+        """Имя агента по id этапа (для отчёта о прогрессе)."""
+        for agent, value in self._stage_ids.items():
+            if value == stage_id:
+                return agent
+        return None
 
 
 def get_stage_recorder() -> StageRecorder | None:
@@ -206,7 +248,8 @@ async def update_run_stage(
 
     stage.status = status
     if details is not None:
-        stage.details = details
+        existing = stage.details if isinstance(stage.details, dict) else {}
+        stage.details = {**existing, **details}
     if status in ("completed", "failed", "skipped"):
         stage.finished_at = datetime.now(UTC)
 

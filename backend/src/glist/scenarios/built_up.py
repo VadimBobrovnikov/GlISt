@@ -42,6 +42,7 @@ from glist.agents.researcher import researcher_node
 from glist.scenarios.grid import affine_of, target_grid, warp_mask_to_grid, warp_to_grid
 from glist.tools.change_zones import build_change_zones
 from glist.tools.stac_search import search_sentinel2_scenes
+from glist.trace.timings import attach_timings, measure_operation, timings_context
 
 logger = logging.getLogger("glist.scenarios.built_up")
 
@@ -104,6 +105,7 @@ def _fail(
         {"status": "not_evaluated", "reasons": [message]},
     )
     context["analysis_diagnostics"] = payload
+    attach_timings(payload)
     context["analysis_failure"] = payload["failure"]
     prefix = (
         "Технический сбой" if category == "analysis_error" else "Результат не прошёл проверку"
@@ -132,23 +134,25 @@ async def _search_period_scenes(
     end: str,
 ) -> list[dict[str, Any]]:
     """Ищет сцены периода; при пустом результате пробует более облачные."""
-    scenes = await search_sentinel2_scenes(
-        bbox,
-        start,
-        end,
-        max_cloud_cover=MAX_CLOUD_COVER,
-        limit=MAX_SCENES_PER_PERIOD * 3,
-    )
+    with measure_operation("stac_search"):
+        scenes = await search_sentinel2_scenes(
+            bbox,
+            start,
+            end,
+            max_cloud_cover=MAX_CLOUD_COVER,
+            limit=MAX_SCENES_PER_PERIOD * 3,
+        )
     if scenes:
         return scenes[:MAX_SCENES_PER_PERIOD]
     # Облачный сезон: ослабляем порог, SCL всё равно маскирует облака.
-    scenes = await search_sentinel2_scenes(
-        bbox,
-        start,
-        end,
-        max_cloud_cover=60,
-        limit=MAX_SCENES_PER_PERIOD * 3,
-    )
+    with measure_operation("stac_search"):
+        scenes = await search_sentinel2_scenes(
+            bbox,
+            start,
+            end,
+            max_cloud_cover=60,
+            limit=MAX_SCENES_PER_PERIOD * 3,
+        )
     return scenes[:MAX_SCENES_PER_PERIOD]
 
 
@@ -359,9 +363,10 @@ async def _read_period(
 ) -> dict[str, Any]:
     """Читает сцены периода и приводит все тайлы к общей сетке анализа."""
     semaphore = asyncio.Semaphore(_READ_CONCURRENCY)
-    results = await asyncio.gather(
-        *(_read_scene_index(scene, bbox, semaphore) for scene in scenes)
-    )
+    with measure_operation("raster_read"):
+        results = await asyncio.gather(
+            *(_read_scene_index(scene, bbox, semaphore) for scene in scenes)
+        )
     entries: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
     for scene, result in zip(scenes, results, strict=False):
@@ -414,13 +419,23 @@ async def _prepare_inputs(
     period = _as_dict(context.get("period"))
 
     if not (isinstance(geometry, dict) and isinstance(raw_bbox, list) and len(raw_bbox) == 4):
-        outcome = await researcher_node({**state, "context": context})
-        context = {**context, **_as_dict(outcome.get("context"))}
         territories = [
             item
             for item in _as_list(context.get("territories"))
             if isinstance(item, dict)
         ]
+        period_start = _parse_date(period.get("start"))
+        period_end = _parse_date(period.get("end"))
+        if not territories or period_start is None or period_end is None:
+            # Граф уже вызвал Researcher; повторный LLM-вызов нужен только если
+            # контекст пуст (прямой вызов сценария/старые запуски).
+            outcome = await researcher_node({**state, "context": context})
+            context = {**context, **_as_dict(outcome.get("context"))}
+            territories = [
+                item
+                for item in _as_list(context.get("territories"))
+                if isinstance(item, dict)
+            ]
         if not territories:
             return {
                 "error": (
@@ -488,6 +503,12 @@ async def _prepare_inputs(
 
 
 async def run_built_up_change(state: dict[str, Any]) -> dict[str, Any]:
+    """Точка входа сценария с измерением длительности операций."""
+    with timings_context():
+        return await _run_built_up_change_impl(state)
+
+
+async def _run_built_up_change_impl(state: dict[str, Any]) -> dict[str, Any]:
     """Полный расчёт сценария «изменение застройки» (NDBI-прокси)."""
     context = _as_dict(state.get("context"))
     prepared = await _prepare_inputs(state, context)
@@ -533,6 +554,10 @@ async def run_built_up_change(state: dict[str, Any]) -> dict[str, Any]:
         },
         "periodSelection": period_selection,
         "dates": {
+            "start": _actual_dates(start_scenes),
+            "end": _actual_dates(end_scenes),
+        },
+        "actualDates": {
             "start": _actual_dates(start_scenes),
             "end": _actual_dates(end_scenes),
         },
@@ -745,6 +770,7 @@ async def run_built_up_change(state: dict[str, Any]) -> dict[str, Any]:
         "reasons": [],
     }
     diagnostics["zonesCount"] = counts
+    attach_timings(diagnostics)
     context["analysis_diagnostics"] = diagnostics
     context["analysis_failure"] = None
     context["territories"] = [{"name": name}]

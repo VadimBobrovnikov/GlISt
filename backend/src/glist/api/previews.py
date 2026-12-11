@@ -28,6 +28,9 @@ router = APIRouter(prefix="/api/v1")
 
 _REFLECTANCE_SCALE = 0.0001
 _BAND_CONCURRENCY = 4
+# Единый диапазон отображения reflectance для обеих дат: независимая
+# перцентильная растяжка «до» и «после» скрывала бы реальную разницу яркости.
+_RGB_DISPLAY_MAX = 0.30
 # Рабочий порог доли валидных пикселей в окне точки: ниже него переход
 # не классифицируется. Порог не подтверждён измерением точности.
 _MIN_SAMPLE_VALID_FRACTION = 0.2
@@ -73,10 +76,26 @@ async def _load_diagnostics(
 
 def _role_scenes(diagnostics: dict[str, Any], role: str) -> list[dict[str, Any]]:
     scenes = _as_dict(diagnostics.get("scenes"))
-    value = scenes.get(role)
+    aliases = {"start": ("baseline",), "end": ("event",)}
+    candidates = [role, *aliases.get(role, ())]
+    for key in candidates:
+        value = scenes.get(key)
+        if isinstance(value, list) and value:
+            return [item for item in value if isinstance(item, dict)]
+    return []
+
+
+def _actual_dates(diagnostics: dict[str, Any], role: str) -> list[str]:
+    """Фактические даты сцен периода (общие и сценарные ключи)."""
+    actual = _as_dict(diagnostics.get("actualDates"))
+    value = actual.get(role)
+    if not isinstance(value, list) or not value:
+        dates = _as_dict(diagnostics.get("dates"))
+        alias = "baseline" if role == "start" else "event"
+        value = dates.get(role) or dates.get(alias)
     if not isinstance(value, list):
         return []
-    return [item for item in value if isinstance(item, dict)]
+    return [str(item) for item in value if isinstance(item, (str, int))]
 
 
 def _bbox(diagnostics: dict[str, Any]) -> tuple[float, float, float, float] | None:
@@ -205,9 +224,9 @@ async def _rgb_composite(
         valid = np.isfinite(composite)
         if not valid.any():
             continue
-        low, high = np.nanpercentile(composite[valid], [2, 98])
-        span = max(float(high - low), 1e-4)
-        stretched = np.clip((composite - low) / span, 0, 1)
+        # Обе даты отображаются в одном диапазоне reflectance: иначе разница
+        # между «до» и «после» могла исчезнуть из-за независимой растяжки.
+        stretched = np.clip(composite / _RGB_DISPLAY_MAX, 0, 1)
         stretched = np.where(valid, stretched, 0)
         result[:, :, index] = (stretched * 255).astype(np.uint8)
     return result
@@ -252,7 +271,10 @@ async def run_preview(  # noqa: B008
         return StreamingResponse(
             buffer,
             media_type="image/png",
-            headers={"Cache-Control": "no-store"},
+            headers={
+                "Cache-Control": "no-store",
+                "X-Data-Period": "unknown",
+            },
         )
     scenes = _role_scenes(diagnostics, period)
     if not scenes:
@@ -269,7 +291,12 @@ async def run_preview(  # noqa: B008
     return StreamingResponse(
         buffer,
         media_type="image/png",
-        headers={"Cache-Control": "no-store"},
+        headers={
+            "Cache-Control": "no-store",
+            "X-Data-Period": period,
+            "X-Data-Dates": ", ".join(_actual_dates(diagnostics, period)),
+            "X-Data-Scenes": str(len(scenes)),
+        },
     )
 
 

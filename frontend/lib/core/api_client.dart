@@ -208,6 +208,7 @@ class ApiClient {
     final Response<String> response = await _send(
       () => _dio.get<String>(
         '/api/v1/runs/$runId/zones',
+        queryParameters: <String, dynamic>{'dissolve': true, 'limit': 5000},
         options: Options(responseType: ResponseType.plain),
       ),
     );

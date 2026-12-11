@@ -57,6 +57,7 @@ from glist.agents.researcher import researcher_node
 from glist.scenarios.grid import affine_of, target_grid, warp_mask_to_grid
 from glist.tools.change_zones import build_change_zones
 from glist.tools.stac_search import search_sentinel2_scenes
+from glist.trace.timings import attach_timings, measure_operation, timings_context
 
 logger = logging.getLogger("glist.scenarios.flood")
 
@@ -185,6 +186,7 @@ def _fail(
         {"status": "not_evaluated", "reasons": [message]},
     )
     context["analysis_diagnostics"] = payload
+    attach_timings(payload)
     context["analysis_failure"] = payload["failure"]
     prefix = (
         "Технический сбой"
@@ -316,9 +318,10 @@ async def _read_period(
 ) -> dict[str, Any]:
     """Читает сцены периода и приводит тайлы к общей сетке анализа."""
     semaphore = asyncio.Semaphore(_READ_CONCURRENCY)
-    results = await asyncio.gather(
-        *(_read_scene_water(scene, bbox, semaphore) for scene in scenes)
-    )
+    with measure_operation("raster_read"):
+        results = await asyncio.gather(
+            *(_read_scene_water(scene, bbox, semaphore) for scene in scenes)
+        )
     entries: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
     for scene, result in zip(scenes, results, strict=False):
@@ -410,13 +413,14 @@ async def _select_baseline(
             )
             continue
         window_from = max(event - timedelta(days=days_from), _S2_L2A_START)
-        scenes = await search_sentinel2_scenes(
-            bbox,
-            window_from.isoformat(),
-            window_to.isoformat(),
-            max_cloud_cover=60,
-            limit=BASELINE_SCENES_PER_WINDOW,
-        )
+        with measure_operation("stac_search"):
+            scenes = await search_sentinel2_scenes(
+                bbox,
+                window_from.isoformat(),
+                window_to.isoformat(),
+                max_cloud_cover=60,
+                limit=BASELINE_SCENES_PER_WINDOW,
+            )
         attempt: dict[str, Any] = {
             "from": window_from.isoformat(),
             "to": window_to.isoformat(),
@@ -481,11 +485,15 @@ async def _resolve_area(
             "bbox": [float(value) for value in raw_bbox],
             "name": name or "Территория",
         }
-    outcome = await researcher_node({**state, "context": context})
-    context = {**context, **_as_dict(outcome.get("context"))}
     territories = [
         item for item in _as_list(context.get("territories")) if isinstance(item, dict)
     ]
+    if not territories:
+        outcome = await researcher_node({**state, "context": context})
+        context = {**context, **_as_dict(outcome.get("context"))}
+        territories = [
+            item for item in _as_list(context.get("territories")) if isinstance(item, dict)
+        ]
     if not territories:
         return {
             "error": (
@@ -524,6 +532,12 @@ def _accepted_meta(scenes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 async def run_flood_extent(state: dict[str, Any]) -> dict[str, Any]:
+    """Точка входа сценария с измерением длительности операций."""
+    with timings_context():
+        return await _run_flood_extent_impl(state)
+
+
+async def _run_flood_extent_impl(state: dict[str, Any]) -> dict[str, Any]:
     """Полный расчёт сценария «зоны затопления» (оптика, дата события)."""
     context = _as_dict(state.get("context"))
     query_text = str(state.get("query_text") or "")
@@ -594,9 +608,10 @@ async def run_flood_extent(state: dict[str, Any]) -> dict[str, Any]:
         },
     }
 
-    event_scenes = await search_sentinel2_scenes(
-        bbox, event_from, event_to, max_cloud_cover=60, limit=MAX_SCENES_PER_PERIOD
-    )
+    with measure_operation("stac_search"):
+        event_scenes = await search_sentinel2_scenes(
+            bbox, event_from, event_to, max_cloud_cover=60, limit=MAX_SCENES_PER_PERIOD
+        )
     diagnostics["dates"] = {
         "event": [str(scene.get("datetime") or "")[:10] for scene in event_scenes],
         "baseline": [],
@@ -658,6 +673,16 @@ async def run_flood_extent(state: dict[str, Any]) -> dict[str, Any]:
         str(scene.get("datetime") or "")[:10] for scene in baseline_scenes
     ]
     diagnostics["scenes"]["baseline"] = _accepted_meta(baseline_scenes)
+    # Общие имена для карты «До/После»: базовый период — до, событие — после.
+    # Специфичные ключи event/baseline сохраняются для диагностики сценария.
+    diagnostics["scenes"]["start"] = diagnostics["scenes"]["baseline"]
+    diagnostics["scenes"]["end"] = diagnostics["scenes"]["event"]
+    diagnostics["actualDates"] = {
+        "start": diagnostics["dates"]["baseline"],
+        "end": diagnostics["dates"]["event"],
+    }
+    diagnostics["bbox"] = bbox
+    diagnostics["period"] = {"start": base_from, "end": event.isoformat()}
 
     event_read = await _read_period(event_scenes, bbox, target)
     baseline_read = await _read_period(baseline_scenes, bbox, target)
@@ -837,6 +862,7 @@ async def run_flood_extent(state: dict[str, Any]) -> dict[str, Any]:
     if quality_reasons:
         diagnostics["limitations"] = [*limitations, *quality_reasons]
     diagnostics["zonesCount"] = counts
+    attach_timings(diagnostics)
     context["analysis_diagnostics"] = diagnostics
     context["analysis_failure"] = None
     context["territories"] = [{"name": name}]
