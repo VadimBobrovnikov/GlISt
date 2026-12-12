@@ -115,7 +115,11 @@ Updated: 2026-12-12
   тайминги, сценарный жизненный цикл, сценарные ключи дат, безопасный RunTrace.
 - `ruff check backend/src backend/tests/unit` — чисто.
 - `mypy src/glist` — успешно.
-- `flutter analyze` — без замечаний.
+- `flutter analyze` — без замечаний; `flutter build web --release` — собрано.
+- Contract + integration: 7 тестов проходят.
+- Контрольные живые запуски всех трёх сценариев: завершены успешно
+  (vegetation 96,3%, built_up 99,7%, flood 56,9% покрытия).
+
 
 ## Контрольные живые запуски (12.12.2026, продолжение)
 
