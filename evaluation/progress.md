@@ -88,18 +88,31 @@ Updated: 2026-12-12
   LLM-вызовы в Visualizer для сценариев убраны.
 - Специфическая логика сценариев сохранена.
 
-## Этап 7. Langfuse — выполнено (best-effort)
+## Этап 7. Langfuse — выполнено и проверено живьём
 
-- `glist.trace.run_trace`: трасса запуска, спаны агентов, LLM-вызовы, длительности,
-  статусы, ошибки; передаются только метаданные и длины, без растров/GeoJSON.
-- Любая ошибка LangFuse логируется и не прерывает анализ; серверные тайминги
-  сохраняются всегда.
-- Проверка живого LangFuse не выполнялась (сервисы не запускались).
+- Langfuse v4 работает в events_only режиме; legacy `client.trace()` не
+  поддерживается. `glist.trace.run_trace` переведён на v4:
+  `start_as_current_observation` / `start_observation` / `set_current_trace_io`.
+- Трасса содержит: корневой span запуска, спаны Researcher/Analyst/Visualizer/
+  Validator, generation LLM-вызовов, длительности и статусы.
+- `trace_id` Langfuse совпадает с `analysis_run.trace_id`; в metadata есть
+  `runId`, `analysisType`, `status`, `durationMs`, ошибка (без растров/GeoJSON;
+  передаются только длины промпта/ответа).
+- Любая ошибка Langfuse логируется и не прерывает анализ; серверные тайминги
+  и `run_stage` сохраняются всегда.
+- Исправлена headless-инициализация compose: v4 требует
+  `LANGFUSE_INIT_PROJECT_PUBLIC_KEY` / `..._SECRET_KEY` (прежние имена
+  `LANGFUSE_INIT_PUBLIC_KEY` ключи не создавали). После исправления и пересоздания
+  только томов Langfuse `auth_check()` = True.
+- Проверка: run `4f77fd3c…` — в ClickHouse `events_core` 6 событий с тем же
+  trace_id: `GOIST analysis`, researcher, researcher.params (generation), analyst,
+  visualizer, validator.
+
 
 ## Этап 8. Тесты
 
-- 348 unit-тестов проходят; новые тесты: выбор сцен/сезонов, union-композит,
-  тайминги, сценарный жизненный цикл, сценарные ключи дат.
+- 352 unit-теста проходят; новые тесты: выбор сцен/сезонов, union-композит,
+  тайминги, сценарный жизненный цикл, сценарные ключи дат, безопасный RunTrace.
 - `ruff check backend/src backend/tests/unit` — чисто.
 - `mypy src/glist` — успешно.
 - `flutter analyze` — без замечаний.
@@ -134,7 +147,7 @@ Updated: 2026-12-12
 
 ## Ограничения / осталось
 
-- Живой LangFuse не проверялся: сервисы LangFuse не запускались.
+- Живой LangFuse проверен: events_core содержит trace_id запуска и спаны агентов.
 - Холодный/прогретый кэш и полный Москва-прогон 10 м не бенчмаркались.
 - Отмена запуска на сервере по-прежнему вне объёма: кнопка возвращает к запросу,
   серверный job не прерывается.
