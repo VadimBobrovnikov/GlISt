@@ -63,6 +63,25 @@ async def test_built_up_uses_common_analyst_node(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.asyncio
+async def test_researcher_does_not_override_selected_scenario() -> None:
+    """LLM не должен возвращать запуск built_up/flood в vegetation_change."""
+
+    class _VegetationLLM:
+        async def generate(self, *_args: Any, **_kwargs: Any) -> str:
+            return (
+                '{"territories":[{"name":"Москва","type":"city"}],'
+                '"period":{"start":"2020-01-01","end":"2025-01-01"},'
+                '"analysis_type":"vegetation_change"}'
+            )
+
+    from glist.agents.researcher import researcher_node
+
+    state = _state("built_up_change")
+    update = await researcher_node(state, llm=_VegetationLLM())
+    assert update["context"]["analysis_type"] == "built_up_change"
+
+
+@pytest.mark.asyncio
 async def test_visualizer_scenario_does_not_call_llm() -> None:
     """Сценарий уже дал объяснение: лишний LLM-вызов не нужен."""
 

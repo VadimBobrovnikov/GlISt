@@ -54,6 +54,7 @@ from glist.agents.analyst import (
     _scene_meta,
 )
 from glist.agents.researcher import researcher_node
+from glist.agents.stages import get_stage_recorder
 from glist.scenarios.grid import affine_of, target_grid, warp_mask_to_grid
 from glist.tools.change_zones import build_change_zones
 from glist.tools.stac_search import search_sentinel2_scenes
@@ -134,6 +135,13 @@ def _as_dict(value: object) -> dict[str, Any]:
 
 def _as_list(value: object) -> list[Any]:
     return value if isinstance(value, list) else []
+
+
+async def _report_progress(value: float, operation: str) -> None:
+    """Пишет фактический подэтап Analyst в run_stage (если запись активна)."""
+    recorder = get_stage_recorder()
+    if recorder is not None:
+        await recorder.progress("analyst", value, operation)
 
 
 def parse_event_date(text: str) -> date | None:
@@ -684,8 +692,13 @@ async def _run_flood_extent_impl(state: dict[str, Any]) -> dict[str, Any]:
     diagnostics["bbox"] = bbox
     diagnostics["period"] = {"start": base_from, "end": event.isoformat()}
 
+    await _report_progress(
+        0.25,
+        f"MNDWI: {len(event_scenes)} сцен события / {len(baseline_scenes)} базовых",
+    )
     event_read = await _read_period(event_scenes, bbox, target)
     baseline_read = await _read_period(baseline_scenes, bbox, target)
+    await _report_progress(0.55, "Сцены MNDWI прочитаны и приведены к сетке")
     diagnostics["scenes"]["rejected"] = [
         *event_read["rejected"],
         *baseline_read["rejected"],
@@ -727,6 +740,7 @@ async def _run_flood_extent_impl(state: dict[str, Any]) -> dict[str, Any]:
         ),
     }
     diagnostics["coverage"] = coverage
+    await _report_progress(0.75, f"Покрытие территории: {coverage_ratio:.1%}")
     diagnostics["classification"] = {
         "method": METHOD_NAME,
         "formula": METHOD_FORMULA,
@@ -811,6 +825,7 @@ async def _run_flood_extent_impl(state: dict[str, Any]) -> dict[str, Any]:
             diagnostics=diagnostics,
         )
 
+    await _report_progress(0.85, "Классификация воды и векторизация зон")
     permanent = event_water["water"] & baseline_water["water"] & shared
     flood = event_water["water"] & ~baseline_water["water"] & shared
     receded = ~event_water["water"] & baseline_water["water"] & shared
@@ -825,6 +840,7 @@ async def _run_flood_extent_impl(state: dict[str, Any]) -> dict[str, Any]:
         change_class: sum(1 for zone in zones if zone["change_class"] == change_class)
         for change_class in ("retained", "lost", "new")
     }
+    await _report_progress(0.95, "Зоны затопления сформированы")
     summary = (
         "Затопление (MNDWI, Sentinel-2) на дату "
         f"{event.isoformat()}: временное затопление — зон {counts['new']}, "

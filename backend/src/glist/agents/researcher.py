@@ -484,7 +484,13 @@ async def researcher_node(
         context.setdefault("period", {}).update(heuristic["period"])
 
     analysis_type = parsed.get("analysis_type")
-    if isinstance(analysis_type, str) and analysis_type:
+    if (
+        isinstance(analysis_type, str)
+        and analysis_type
+        and not context.get("analysis_type")
+    ):
+        # Сценарий, выбранный пользователем/запуском, имеет приоритет: LLM не
+        # должен возвращать любой запрос в vegetation_change.
         context["analysis_type"] = analysis_type
 
     return {

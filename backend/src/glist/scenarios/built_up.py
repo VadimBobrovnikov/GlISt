@@ -39,6 +39,7 @@ from glist.agents.analyst import (
     _window,
 )
 from glist.agents.researcher import researcher_node
+from glist.agents.stages import get_stage_recorder
 from glist.scenarios.grid import affine_of, target_grid, warp_mask_to_grid, warp_to_grid
 from glist.tools.change_zones import build_change_zones
 from glist.tools.stac_search import search_sentinel2_scenes
@@ -76,6 +77,13 @@ def _as_dict(value: object) -> dict[str, Any]:
 
 def _as_list(value: object) -> list[Any]:
     return value if isinstance(value, list) else []
+
+
+async def _report_progress(value: float, operation: str) -> None:
+    """Пишет фактический подэтап Analyst в run_stage (если запись активна)."""
+    recorder = get_stage_recorder()
+    if recorder is not None:
+        await recorder.progress("analyst", value, operation)
 
 
 def _fail(
@@ -535,6 +543,10 @@ async def _run_built_up_change_impl(state: dict[str, Any]) -> dict[str, Any]:
     start_to = min(start_to, today)
     start_scenes = await _search_period_scenes(bbox, start_from, start_to)
     end_scenes = await _search_period_scenes(bbox, end_from, end_to)
+    await _report_progress(
+        0.2,
+        f"Сцены NDBI: {len(start_scenes)} до / {len(end_scenes)} после",
+    )
     # Общая сетка для обеих дат: тайлы разных MGRS приводятся к одной сетке.
     target = target_grid(bbox, GRID_RESOLUTION_M)
 
@@ -589,6 +601,7 @@ async def _run_built_up_change_impl(state: dict[str, Any]) -> dict[str, Any]:
 
     start_read = await _read_period(start_scenes, bbox, target)
     end_read = await _read_period(end_scenes, bbox, target)
+    await _report_progress(0.5, "Сцены NDBI прочитаны и приведены к сетке")
     diagnostics["scenes"]["rejected"] = [
         *start_read["rejected"],
         *end_read["rejected"],
@@ -659,6 +672,9 @@ async def _run_built_up_change_impl(state: dict[str, Any]) -> dict[str, Any]:
         ),
     }
     diagnostics["coverage"] = coverage
+    await _report_progress(
+        0.75, f"Покрытие территории: {coverage_ratio:.1%}"
+    )
     diagnostics["classification"] = {
         "method": METHOD_NAME,
         "formula": METHOD_FORMULA,
@@ -726,6 +742,7 @@ async def _run_built_up_change_impl(state: dict[str, Any]) -> dict[str, Any]:
             diagnostics=diagnostics,
         )
 
+    await _report_progress(0.85, "Классификация NDBI и векторизация зон")
     classes = classify_change(
         start_composite["ndbi"],
         start_composite["ndvi"],
@@ -749,6 +766,7 @@ async def _run_built_up_change_impl(state: dict[str, Any]) -> dict[str, Any]:
         change_class: sum(1 for zone in zones if zone["change_class"] == change_class)
         for change_class in ("retained", "lost", "new")
     }
+    await _report_progress(0.95, "Зоны застройки сформированы")
 
     summary = (
         "Застройка (спектральный прокси NDBI, Sentinel-2 20 м): "
