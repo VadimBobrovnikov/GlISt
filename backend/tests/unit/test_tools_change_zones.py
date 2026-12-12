@@ -63,6 +63,25 @@ def test_build_change_zones_for_all_classes() -> None:
     }
 
 
+def test_mask_to_zones_combines_components_for_large_aoi() -> None:
+    mask = np.zeros((12, 12), dtype=bool)
+    mask[1:3, 1:3] = True
+    mask[8:10, 8:10] = True
+    zones = mask_to_zones(
+        mask,
+        _TRANSFORM,
+        _CRS,
+        "lost",
+        "Москва",
+        min_area_m2=100,
+        combine_components=True,
+    )
+    assert len(zones) == 1
+    geometry = zones[0]["geometry"]
+    assert geometry["type"] == "MultiPolygon"
+    assert len(geometry["coordinates"]) == 2
+
+
 def test_mask_to_zones_rejects_unknown_class() -> None:
     mask = np.zeros((4, 4), dtype=bool)
     with pytest.raises(ValueError):

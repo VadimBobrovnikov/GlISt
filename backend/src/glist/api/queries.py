@@ -9,7 +9,6 @@ Endpoints:
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import uuid
 from datetime import datetime
@@ -25,6 +24,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from glist.api.deps import get_current_user, get_session
 from glist.config import Settings, get_settings
 from glist.db.models import AnalysisRun, Query, SettingsProfile, User
+from glist.scenarios.version import (
+    ALGORITHM_VERSION,
+    CACHE_SCHEMA_VERSION,
+    build_params_hash,
+)
 from glist.services.queue_service import enqueue_run
 from glist.services.run_service import STATUS_WAITING
 from glist.tools.geocode import geocode_territory
@@ -43,6 +47,8 @@ class QueryCreate(BaseModel):
     # Сценарий выбирает пользователь (карточка) — обязательно явно, чтобы
     # запрос не уходил молча в анализ растительности.
     analysisType: str | None = None
+    # Принудительный пересчёт: не переиспользовать результат с тем же хэшем.
+    forceRecompute: bool = False
 
 
 class TerritoryResolveRequest(BaseModel):
@@ -318,10 +324,18 @@ async def create_query(  # noqa: B008
 
     run_id = uuid.uuid4()
     trace_id = uuid.uuid4().hex
-    params_hash_input = (
-        f"{analysis_type.value}:{query_text}:{body.parentQueryId or ''}:{body.mode or ''}"
+    params_hash = build_params_hash(
+        analysis_type=analysis_type.value,
+        query_text=query_text,
+        parent_query_id=str(body.parentQueryId or ""),
+        mode=body.mode or "",
+        territory=body.territory,
+        settings_hash=settings_hash,
+        llm_model=settings.llm_model,
+        seed=settings.seed,
+        force_recompute=body.forceRecompute,
+        force_nonce=uuid.uuid4().hex if body.forceRecompute else None,
     )
-    params_hash = hashlib.sha256(params_hash_input.encode()).hexdigest()
 
     run = AnalysisRun(
         id=run_id,
@@ -338,6 +352,8 @@ async def create_query(  # noqa: B008
             "llmModel": settings.llm_model,
             "embeddingModel": settings.embedding_model,
             "promptVersions": ["v1", "v1", "v1", "v1"],
+            "algorithmVersion": ALGORITHM_VERSION,
+            "cacheSchemaVersion": CACHE_SCHEMA_VERSION,
         },
     )
     session.add(run)
@@ -350,7 +366,7 @@ async def create_query(  # noqa: B008
 
     redis_url = settings.redis_url.get_secret_value()
     pool = await create_pool(RedisSettings.from_dsn(redis_url))
-    await pool.enqueue_job("analyze_run", str(run.id))
+    await pool.enqueue_job("analyze_run", str(run.id), _job_id=str(run.id))
     await pool.close()
 
     return QueryCreated(

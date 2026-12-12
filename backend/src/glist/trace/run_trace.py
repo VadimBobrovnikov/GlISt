@@ -168,7 +168,12 @@ class RunTrace:
         except Exception as exc:  # noqa: BLE001
             logger.warning("LangFuse generation не создан: %s", exc)
 
-    def finish(self, status: str, error: str | None = None) -> None:
+    def finish(
+        self,
+        status: str,
+        error: str | None = None,
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
         """Обновляет корневую трассу и отправляет события (best-effort)."""
         if not self._enabled or self._client is None:
             return
@@ -183,6 +188,7 @@ class RunTrace:
                         "status": status,
                         "durationMs": round(duration_ms, 1),
                         "error": (error or "")[:300] or None,
+                        **(metadata or {}),
                     },
                     level="ERROR" if status != "completed" else "DEFAULT",
                 )

@@ -19,6 +19,7 @@ from glist.agents.stages import get_stage_recorder
 from glist.agents.state import AgentState
 from glist.agents.validator import validator_node
 from glist.agents.visualizer import visualizer_node
+from glist.jobs.cancellation import raise_if_cancelled
 from glist.trace.run_trace import get_run_trace
 
 logger = logging.getLogger("glist.agents.timings")
@@ -35,6 +36,8 @@ def _instrument(name: str, node: NodeFn) -> Any:
     """
 
     async def wrapper(state: dict[str, Any]) -> dict[str, Any]:
+        run_id = str(state.get("run_id") or "") or None
+        await raise_if_cancelled(run_id)
         recorder = get_stage_recorder()
         stage_id = await recorder.start(name) if recorder is not None else None
         trace = get_run_trace()
@@ -44,6 +47,7 @@ def _instrument(name: str, node: NodeFn) -> Any:
         started = time.perf_counter()
         try:
             update = await node(state)
+            await raise_if_cancelled(run_id)
         except Exception as exc:
             duration_ms = round((time.perf_counter() - started) * 1000, 1)
             if recorder is not None and stage_id is not None:

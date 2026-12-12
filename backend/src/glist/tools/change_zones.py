@@ -37,6 +37,7 @@ def mask_to_zones(
     change_class: str,
     territory_name: str,
     min_area_m2: float = DEFAULT_MIN_AREA_M2,
+    combine_components: bool = False,
 ) -> list[dict[str, Any]]:
     """Полигонализует бинарную маску класса изменений.
 
@@ -47,6 +48,9 @@ def mask_to_zones(
         change_class: ``retained`` / ``lost`` / ``new``.
         territory_name: Имя территории для атрибутов.
         min_area_m2: Минимальная площадь зоны (по умолчанию 1000 м²).
+        combine_components: Для крупных территорий собрать все компоненты
+            класса в один MultiPolygon (площадь и геометрия сохраняются,
+            но вместо десятков тысяч строк пишется одна на участок).
 
     Returns:
         Список зон с GeoJSON-геометрией в EPSG:4326. Площадь не считается.
@@ -87,6 +91,23 @@ def mask_to_zones(
                 "cleaned": True,
             }
         )
+    if combine_components and len(zones) > 1:
+        polygons: list[Any] = []
+        for zone in zones:
+            geometry = zone["geometry"]
+            if geometry.get("type") == "Polygon":
+                polygons.append(geometry["coordinates"])
+            elif geometry.get("type") == "MultiPolygon":
+                polygons.extend(geometry["coordinates"])
+        if polygons:
+            return [
+                {
+                    "territory_name": territory_name,
+                    "change_class": change_class,
+                    "geometry": {"type": "MultiPolygon", "coordinates": polygons},
+                    "cleaned": True,
+                }
+            ]
     return zones
 
 
@@ -96,6 +117,7 @@ def build_change_zones(
     crs: Any,
     territory_name: str,
     min_area_m2: float = DEFAULT_MIN_AREA_M2,
+    combine_components: bool = False,
 ) -> list[dict[str, Any]]:
     """Полигонализует маски всех трёх классов изменений."""
     zones: list[dict[str, Any]] = []
@@ -111,6 +133,7 @@ def build_change_zones(
                 change_class,
                 territory_name,
                 min_area_m2,
+                combine_components=combine_components,
             )
         )
     return zones

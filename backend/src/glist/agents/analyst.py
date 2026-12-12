@@ -23,6 +23,7 @@ from rasterio.transform import Affine
 from rasterio.warp import transform_bounds, transform_geom
 
 from glist.agents.stages import get_stage_recorder
+from glist.jobs.cancellation import AnalysisCancelled, raise_if_cancelled
 from glist.tools.change_zones import build_change_zones
 from glist.tools.geocode import geocode_territory
 from glist.tools.landcover import classify_vegetation, detect_changes
@@ -61,6 +62,10 @@ _SCENE_PROBE_SHAPE = (96, 96)
 _FOOTPRINT_GRID = 64
 # Целевое покрытие AOI футпринтами выбранных сцен.
 _TARGET_FOOTPRINT_COVERAGE = 0.98
+# Для крупных территорий один набор тайлов может иметь облачные пробелы:
+# добавляем второй сезонный набор сцен (до 8 сцен), чтобы заполнить их.
+_LARGE_AOI_SPAN_DEG = 0.3
+_MAX_SCENES_LARGE_AOI = 8
 _GRID_TOLERANCE_PIXELS = 1e-6
 _BAND_READ_CONCURRENCY = 4
 _COMPOSITE_TIMEOUT_SECONDS = 900.0
@@ -267,7 +272,12 @@ def _select_covering_scenes(
 
     selected: list[dict[str, Any]] = []
     selected_footprints: set[tuple[float, ...]] = set()
-    for _coverage, _delta, _cloud, _group_date, group in ranked:
+    large_aoi = (
+        max(bbox[2] - bbox[0], bbox[3] - bbox[1]) >= _LARGE_AOI_SPAN_DEG
+    )
+    max_scenes = _MAX_SCENES_LARGE_AOI if large_aoi else max_scenes
+    selected_dates: set[date] = set()
+    for _coverage, _delta, _cloud, group_date, group in ranked:
         if len(selected) >= max_scenes:
             break
         ordered_group = sorted(
@@ -289,6 +299,7 @@ def _select_covering_scenes(
             if len(selected) >= max_scenes:
                 break
             selected.append(scene)
+        selected_dates.add(group_date)
         current = _bbox_coverage_fraction(
             bbox,
             [
@@ -297,7 +308,12 @@ def _select_covering_scenes(
                 if str(scene.get("id")) in footprints_by_id
             ],
         )
-        if current >= _TARGET_FOOTPRINT_COVERAGE:
+        if current >= _TARGET_FOOTPRINT_COVERAGE and (
+            not large_aoi or len(selected_dates) >= 2
+        ):
+            # Для крупного AOI одного набора тайлов мало: облака могут закрыть
+            # до трети площади. Добавляем второй сезонный набор и затем
+            # останавливаемся, чтобы не раздувать чтение растров.
             break
     for scene in sorted(undated, key=lambda item: float(item.get("cloud_cover") or 100)):
         if len(selected) >= max_scenes:
@@ -1112,7 +1128,11 @@ async def _scenario_analyst_node(
         )
     try:
         with timings_context():
+            await raise_if_cancelled(str(state.get("run_id") or "") or None)
             update = await run_scenario(analysis_type, dict(state))
+            await raise_if_cancelled(str(state.get("run_id") or "") or None)
+    except AnalysisCancelled:
+        raise
     except ScenarioUnavailable as exc:
         return _fail(context, str(exc), stage="scenario_dispatch")
     except Exception as exc:  # noqa: BLE001 — сбой сценария не выдаёт зелень
@@ -1235,6 +1255,7 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
     failed_chunks: list[list[float]] = []
     chunk_bboxes = _chunk_bboxes(bbox, ANALYSIS_CHUNK_SPAN_DEG)
     for chunk_index, chunk_bbox in enumerate(chunk_bboxes, start=1):
+        await raise_if_cancelled(str(state.get("run_id") or "") or None)
         if recorder is not None:
             await recorder.progress(
                 "analyst",
@@ -1422,6 +1443,8 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
                 territory_name,
                 min_area_m2,
             )
+        for zone in chunk_zones:
+            zone["chunk_index"] = chunk_index
         zones.extend(chunk_zones)
     if failed_chunks:
         # Часть участков не обработана: считаем полную площадь AOI по общей

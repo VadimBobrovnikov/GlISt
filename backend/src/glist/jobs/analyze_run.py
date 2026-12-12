@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import uuid
@@ -14,7 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func, select
+from sqlalchemy import cast, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from glist.agents.graph import build_graph
@@ -30,6 +31,12 @@ from glist.db.models import (
     SettingsProfile,
 )
 from glist.db.session import get_session_ctx
+from glist.jobs.cancellation import (
+    AnalysisCancelled,
+    clear_cancel,
+    is_cancelled,
+    run_cancellation,
+)
 from glist.scenarios.registry import ScenarioUnavailable, run_scenario
 from glist.scenarios.types import (
     DEFAULT_ANALYSIS_TYPE,
@@ -37,10 +44,12 @@ from glist.scenarios.types import (
     parse_analysis_type,
 )
 from glist.services.run_service import (
+    STATUS_CANCELLED,
     STATUS_COMPLETED,
     STATUS_ERROR,
     STATUS_FAILED_VALIDATION,
     STATUS_PROCESSING,
+    cancel_run,
 )
 from glist.trace.events import EventPublisher
 from glist.trace.run_trace import run_trace
@@ -87,6 +96,17 @@ def _rejection_reason(value: object) -> str:
     if reasons:
         return "; ".join(reasons)[:1000]
     return "Результат не прошёл проверку"
+
+
+async def _mark_cancelled(run_id: str) -> None:
+    """Гарантирует терминальный статус ``отменён`` в БД (best-effort)."""
+    try:
+        run_uuid = uuid.UUID(run_id)
+        async with get_session_ctx() as session:
+            await cancel_run(session, run_id=run_uuid)
+            await session.commit()
+    except Exception:  # noqa: BLE001 — отмена не должна падать из-за телеметрии
+        logger.exception("Не удалось зафиксировать отмену run_id=%s", run_id)
 
 
 def _attach_agent_timings(
@@ -153,6 +173,15 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
             if run is None:
                 logger.warning("analysis_run %s не найден", run_id)
                 return {"status": "missing", "run_id": run_id}
+            if run.status == STATUS_CANCELLED or await is_cancelled(run_id):
+                await cancel_run(session, run_id=run_uuid)
+                await session.commit()
+                await publisher.publish(
+                    run_id=run_id,
+                    event="run.cancelled",
+                    payload={"run_id": run_id, "status": "cancelled"},
+                )
+                return {"status": "cancelled", "run_id": run_id}
             query = await session.get(Query, run.query_id)
             if query is not None:
                 query_text = query.text
@@ -202,7 +231,7 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
         # Visualizer → Validator → Finalize; Analyst выбирает алгоритм по типу.
         graph = build_graph()
         try:
-            with run_trace(
+            with run_cancellation(run_id), run_trace(
                 run_id=run_id,
                 trace_id=trace_id,
                 query_text=query_text,
@@ -214,12 +243,31 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
                 graph_result = _attach_agent_timings(graph_result, run_id)
                 validation = _as_dict(graph_result.get("validation"))
                 passed = str(validation.get("outcome") or "failed") == "passed"
+                diagnostics = _as_dict(
+                    _as_dict(graph_result.get("context")).get(
+                        "analysis_diagnostics"
+                    )
+                )
                 active_trace.finish(
                     "completed" if passed else "failed",
                     None
                     if passed
-                    else "; ".join(str(item) for item in validation.get("reasons", [])),
+                    else "; ".join(
+                        str(item) for item in validation.get("reasons", [])
+                    ),
+                    metadata={
+                        "agentTimingsMs": _as_dict(
+                            diagnostics.get("agentTimingsMs")
+                        ),
+                        "agentCalls": _as_dict(diagnostics.get("agentCalls")),
+                        "timings": _as_dict(diagnostics.get("timings")),
+                        "coverage": _as_dict(diagnostics.get("coverage")),
+                    },
                 )
+            if await is_cancelled(run_id):
+                raise AnalysisCancelled("Запуск отменён пользователем")
+        except AnalysisCancelled:
+            raise
         except Exception:
             logger.exception("Ошибка графа анализа run_id=%s", run_id)
             raise
@@ -228,7 +276,25 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
             run = await session.get(AnalysisRun, run_uuid)
             if run is None:
                 return {"status": "missing", "run_id": run_id}
+            if run.status == STATUS_CANCELLED or await is_cancelled(run_id):
+                await cancel_run(session, run_id=run_uuid)
+                await session.commit()
+                await publisher.publish(
+                    run_id=run_id,
+                    event="run.cancelled",
+                    payload={"run_id": run_id, "status": "cancelled"},
+                )
+                return {"status": "cancelled", "run_id": run_id}
             await _save_result(session, run, graph_result)
+            if await is_cancelled(run_id) or run.status == STATUS_CANCELLED:
+                await cancel_run(session, run_id=run_uuid)
+                await session.commit()
+                await publisher.publish(
+                    run_id=run_id,
+                    event="run.cancelled",
+                    payload={"run_id": run_id, "status": "cancelled"},
+                )
+                return {"status": "cancelled", "run_id": run_id}
             if passed:
                 run.status = STATUS_COMPLETED
                 run.status_reason = None
@@ -270,6 +336,27 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
             "errors": graph_result.get("errors", []),
         }
 
+    except AnalysisCancelled:
+        logger.info("run cancelled run_id=%s", run_id)
+        await _mark_cancelled(run_id)
+        await publisher.publish(
+            run_id=run_id,
+            event="run.cancelled",
+            payload={"run_id": run_id, "status": "cancelled"},
+        )
+        return {"status": "cancelled", "run_id": run_id}
+
+    except asyncio.CancelledError:
+        # ARQ Job.abort прерывает asyncio-задачу; фиксируем терминальный статус.
+        logger.info("run aborted by ARQ run_id=%s", run_id)
+        await _mark_cancelled(run_id)
+        await publisher.publish(
+            run_id=run_id,
+            event="run.cancelled",
+            payload={"run_id": run_id, "status": "cancelled"},
+        )
+        raise
+
     except Exception as exc:  # noqa: BLE001
         logger.exception("Ошибка выполнения анализа run_id=%s", run_id)
         try:
@@ -299,6 +386,7 @@ async def analyze_run(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
         }
 
     finally:
+        await clear_cancel(run_id)
         await publisher.close()
 
 
@@ -559,6 +647,103 @@ def _period_dates(graph_result: dict[str, Any]) -> tuple[date, date]:
     return start, end
 
 
+_INSERT_TEMP_ZONE_SQL = text(
+    "INSERT INTO {table} (chunk_index, change_class, geom) VALUES ("
+    ":chunk_index, :change_class, ST_SetSRID(ST_GeomFromGeoJSON(:geojson), 4326))"
+)
+_INSERT_UNION_ZONE_SQL = text(
+    """
+    INSERT INTO change_zone (
+        id, result_territory_id, change_class, geom, area_m2, area_km2,
+        period_start, period_end, cleaned, created_at
+    )
+    SELECT
+        gen_random_uuid(), :territory_id, change_class,
+        ST_Multi(ST_CollectionExtract(
+            ST_MakeValid(ST_Union(geom)), 3
+        )),
+        0, 0, :period_start, :period_end, true, now()
+    FROM {table}
+    GROUP BY chunk_index, change_class
+    """
+)
+
+
+async def _insert_zones_bulk(
+    session: AsyncSession,
+    *,
+    territory_id: uuid.UUID,
+    valid: list[tuple[dict[str, Any], Any]],
+    period_start: date,
+    period_end: date,
+) -> int:
+    """Сохраняет зоны через временную таблицу и union по классу.
+
+    Прямая вставка десятков тысяч полигонов с GiST-индексом и ``ST_MakeValid``
+    на строку занимала минуты. Здесь простые полигоны пишутся во временную
+    таблицу без индексов, затем PostGIS объединяет их по классу и делает
+    ``ST_MakeValid`` только для трёх итоговых геометрий. Площадь и все
+    компоненты сохраняются; число компонент считается через
+    ``ST_NumGeometries``.
+    """
+    rows: list[dict[str, Any]] = []
+    for zone, _geom_expr in valid:
+        geometry = _zone_geometry(zone)
+        change_class = str(zone.get("change_class") or "")
+        if geometry is None or change_class not in ("retained", "lost", "new"):
+            continue
+        rows.append(
+            {
+                "chunk_index": int(zone.get("chunk_index") or 0),
+                "change_class": change_class,
+                "geojson": json.dumps(geometry),
+            }
+        )
+    if not rows:
+        return 0
+
+    table = f"tmp_zones_{uuid.uuid4().hex}"
+    await session.execute(
+        text(
+            f"CREATE TEMP TABLE {table} "
+            "(chunk_index int, change_class text, "
+            "geom geometry(Geometry, 4326)) ON COMMIT DROP"
+        )
+    )
+    insert_sql = text(_INSERT_TEMP_ZONE_SQL.text.format(table=table))
+    for start in range(0, len(rows), 1000):
+        await session.execute(insert_sql, rows[start : start + 1000])
+
+    await session.execute(
+        text(_INSERT_UNION_ZONE_SQL.text.format(table=table)),
+        {
+            "territory_id": territory_id,
+            "period_start": period_start,
+            "period_end": period_end,
+        },
+    )
+    area_expr = func.ST_Area(ChangeZone.geom.cast(Geography))
+    await session.execute(
+        update(ChangeZone)
+        .where(
+            ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
+        )
+        .values(
+            area_m2=area_expr,
+            area_km2=area_expr / 1000000.0,
+        )
+    )
+    components = await session.scalar(
+        select(
+            func.coalesce(func.sum(func.ST_NumGeometries(ChangeZone.geom)), 0)
+        ).where(
+            ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
+        )
+    )
+    await session.execute(text(f"DROP TABLE IF EXISTS {table}"))
+    return int(components or 0)
+
+
 async def _save_territories(
     session: AsyncSession,
     result_row: AnalysisResult,
@@ -635,25 +820,13 @@ async def _save_territories(
         session.add(territory)
         await session.flush()
 
-        for zone, geom_expr in valid:
-            change_class = str(zone.get("change_class") or "")
-            if change_class not in ("retained", "lost", "new"):
-                continue
-            area_m2_expr = func.ST_Area(cast(geom_expr, Geography))
-            session.add(
-                ChangeZone(
-                    result_territory_id=territory.id,
-                    change_class=change_class,
-                    geom=geom_expr,
-                    area_m2=area_m2_expr,  # type: ignore[arg-type]
-                    area_km2=area_m2_expr / 1000000.0,  # type: ignore[arg-type]
-                    period_start=period_start,
-                    period_end=period_end,
-                    cleaned=True,
-                )
-            )
-            zones_count += 1
-        await session.flush()
+        zones_count += await _insert_zones_bulk(
+            session,
+            territory_id=territory.id,
+            valid=valid,
+            period_start=period_start,
+            period_end=period_end,
+        )
 
         area_by_class: dict[str, Decimal] = {
             "retained": Decimal("0"),
@@ -673,7 +846,7 @@ async def _save_territories(
             area_value = await session.scalar(
                 select(
                     func.coalesce(
-                        func.ST_Area(union_geom.cast(Geography)),
+                        func.ST_Area(union_geom.cast(Geography)) / 1000000.0,
                         0,
                     )
                 ).where(

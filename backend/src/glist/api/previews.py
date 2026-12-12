@@ -98,6 +98,43 @@ def _actual_dates(diagnostics: dict[str, Any], role: str) -> list[str]:
     return [str(item) for item in value if isinstance(item, (str, int))]
 
 
+def _scene_ids(scenes: list[dict[str, Any]]) -> list[str]:
+    """Идентификаторы сцен периода для проверки привязки preview."""
+    ids: list[str] = []
+    for scene in scenes:
+        value = scene.get("sceneId") or scene.get("id")
+        if isinstance(value, str) and value and value not in ids:
+            ids.append(value)
+    return ids
+
+
+def _preview_headers(
+    diagnostics: dict[str, Any],
+    period: str,
+    scenes: list[dict[str, Any]] | None = None,
+) -> dict[str, str]:
+    """Заголовки для проверки дат, bbox и сцен, из которых собран preview."""
+    headers: dict[str, str] = {
+        "Cache-Control": "no-store",
+        "X-Data-Period": period,
+        "X-Data-Crs": "EPSG:4326",
+    }
+    dates = _actual_dates(diagnostics, period)
+    if dates:
+        headers["X-Data-Dates"] = ", ".join(dates)
+    bbox = _bbox(diagnostics)
+    if bbox is not None:
+        headers["X-Data-Bbox"] = ",".join(f"{value:.6f}" for value in bbox)
+        rows, cols = _preview_shape(bbox)
+        headers["X-Preview-Shape"] = f"{rows}x{cols}"
+    if scenes:
+        headers["X-Data-Scenes"] = str(len(scenes))
+        ids = _scene_ids(scenes)
+        if ids:
+            headers["X-Data-Scene-Ids"] = ",".join(ids[:20])
+    return headers
+
+
 def _bbox(diagnostics: dict[str, Any]) -> tuple[float, float, float, float] | None:
     value = diagnostics.get("bbox")
     if isinstance(value, list) and len(value) == 4:
@@ -271,10 +308,7 @@ async def run_preview(  # noqa: B008
         return StreamingResponse(
             buffer,
             media_type="image/png",
-            headers={
-                "Cache-Control": "no-store",
-                "X-Data-Period": "unknown",
-            },
+            headers=_preview_headers(diagnostics, "unknown"),
         )
     scenes = _role_scenes(diagnostics, period)
     if not scenes:
@@ -291,12 +325,7 @@ async def run_preview(  # noqa: B008
     return StreamingResponse(
         buffer,
         media_type="image/png",
-        headers={
-            "Cache-Control": "no-store",
-            "X-Data-Period": period,
-            "X-Data-Dates": ", ".join(_actual_dates(diagnostics, period)),
-            "X-Data-Scenes": str(len(scenes)),
-        },
+        headers=_preview_headers(diagnostics, period, scenes),
     )
 
 

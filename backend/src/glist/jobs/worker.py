@@ -34,6 +34,7 @@ class WorkerSettings:  # pylint: disable=too-few-public-methods
     redis_settings = _redis_settings_from_env()
     max_jobs = 1  # Один анализ одновременно — предотвращает гонки за БД
     job_timeout = 3600  # 1 час на выполнение одного запуска
+    allow_abort_jobs = True  # Job.abort прерывает ожидающие и выполняющиеся задачи
 
 
 def create_worker() -> ArqWorker:

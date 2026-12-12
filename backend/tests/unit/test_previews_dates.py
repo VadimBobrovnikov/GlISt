@@ -22,6 +22,28 @@ def test_actual_dates_fall_back_to_scenario_keys() -> None:
     assert previews_module._actual_dates(diagnostics, "end") == ["2021-04-01"]
 
 
+def test_preview_headers_include_bbox_dates_and_scenes() -> None:
+    diagnostics = {
+        "bbox": [37.5, 55.7, 37.6, 55.8],
+        "actualDates": {"start": ["2020-07-01"], "end": ["2025-07-01"]},
+        "scenes": {
+            "start": [{"sceneId": "S2-START"}],
+            "end": [{"sceneId": "S2-END"}],
+        },
+    }
+    headers = previews_module._preview_headers(
+        diagnostics,
+        "start",
+        [{"sceneId": "S2-START"}, {"sceneId": "S2-START-2"}],
+    )
+    assert headers["X-Data-Dates"] == "2020-07-01"
+    assert headers["X-Data-Bbox"] == "37.500000,55.700000,37.600000,55.800000"
+    assert headers["X-Data-Crs"] == "EPSG:4326"
+    assert headers["X-Data-Scene-Ids"] == "S2-START,S2-START-2"
+    assert headers["X-Data-Scenes"] == "2"
+    assert "x" in headers["X-Preview-Shape"]
+
+
 def test_actual_dates_prefers_common_field() -> None:
     diagnostics = {
         "actualDates": {"start": ["2020-07-01"], "end": ["2025-07-01"]},

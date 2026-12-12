@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1")
 
 # Терминальные события, при получении которых соединение закрывается.
 _TERMINAL_EVENTS = frozenset(
-    {"run.completed", "run.failed", "run.validation.rejected"}
+    {"run.completed", "run.failed", "run.validation.rejected", "run.cancelled"}
 )
 
 

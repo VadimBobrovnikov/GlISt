@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from glist.db.models import AnalysisRun
+from glist.db.models import AnalysisRun, Query, RunStage
 
 # Статусы, совместимые с CHECK-ограничением
 STATUS_WAITING = "ожидает"
@@ -23,6 +23,7 @@ STATUS_COMPLETED = "завершён"
 STATUS_FAILED_VALIDATION = "не прошёл проверку"
 STATUS_NO_DATA = "данные недоступны"
 STATUS_ERROR = "ошибка"
+STATUS_CANCELLED = "отменён"
 
 VALID_STATUSES = frozenset(
     {
@@ -32,6 +33,7 @@ VALID_STATUSES = frozenset(
         STATUS_FAILED_VALIDATION,
         STATUS_NO_DATA,
         STATUS_ERROR,
+        STATUS_CANCELLED,
     }
 )
 
@@ -69,11 +71,66 @@ async def set_run_status(
             status_reason=status_reason,
             finished_at=datetime.now(UTC)
             if status
-            in (STATUS_COMPLETED, STATUS_FAILED_VALIDATION, STATUS_NO_DATA, STATUS_ERROR)
+            in (
+                STATUS_COMPLETED,
+                STATUS_FAILED_VALIDATION,
+                STATUS_NO_DATA,
+                STATUS_ERROR,
+                STATUS_CANCELLED,
+            )
             else None,
         )
     )
     await session.flush()
+
+
+async def cancel_run(
+    session: AsyncSession,
+    *,
+    run_id: str | UUID,
+    reason: str = "Отменено пользователем",
+) -> bool:
+    """Переводит ожидающий/выполняющийся запуск в терминальный ``отменён``.
+
+    Возвращает ``True``, если статус изменён. Завершённые запуски не
+    переписываются: отмена после завершения не должна скрывать результат.
+    """
+    result = await session.execute(
+        update(AnalysisRun)
+        .where(
+            AnalysisRun.id == run_id,  # type: ignore[arg-type]
+            AnalysisRun.status.in_([STATUS_WAITING, STATUS_PROCESSING]),  # type: ignore[attr-defined]
+        )
+        .values(
+            status=STATUS_CANCELLED,
+            status_reason=reason[:1000],
+            queue_position=None,
+            finished_at=datetime.now(UTC),
+        )
+    )
+    if not result.rowcount:  # type: ignore[attr-defined]
+        return False
+
+    run = await session.get(AnalysisRun, run_id)
+    if run is not None:
+        query = await session.get(Query, run.query_id)
+        if query is not None:
+            query.status = STATUS_CANCELLED
+        stages = (
+            await session.execute(
+                select(RunStage).where(
+                    RunStage.run_id == run.id,  # type: ignore[arg-type]
+                    RunStage.status == "running",  # type: ignore[arg-type]
+                )
+            )
+        ).scalars().all()
+        for stage in stages:
+            details = stage.details if isinstance(stage.details, dict) else {}
+            stage.status = "failed"
+            stage.details = {**details, "error": reason[:300]}
+            stage.finished_at = datetime.now(UTC)
+    await session.flush()
+    return True
 
 
 async def get_run(

@@ -8,9 +8,13 @@ Endpoints:
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from typing import Any, cast
 
+from arq import create_pool
+from arq.connections import RedisSettings
+from arq.jobs import Job
 from fastapi import APIRouter, Depends, HTTPException, status
 from geoalchemy2 import Geography
 from pydantic import BaseModel
@@ -18,6 +22,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from glist.api.deps import get_current_user, get_session
+from glist.config import get_settings
 from glist.db.models import (
     AnalysisResult,
     AnalysisRun,
@@ -26,12 +31,16 @@ from glist.db.models import (
     ResultTerritory,
     RunStage,
 )
+from glist.jobs.cancellation import mark_cancelled
 from glist.scenarios.types import (
     analysis_type_label,
     class_labels,
 )
+from glist.services.run_service import STATUS_CANCELLED, cancel_run
+from glist.trace.events import EventPublisher
 
 router = APIRouter(prefix="/api/v1")
+logger = logging.getLogger(__name__)
 
 
 # --- Pydantic schemas ---
@@ -93,6 +102,15 @@ class AnalysisResultSchema(BaseModel):
     classLabels: dict[str, str] = {}
     qualityLimitations: list[str] = []
     createdAt: Any = None
+
+
+class CancelResponse(BaseModel):
+    """Результат отмены запуска."""
+
+    id: uuid.UUID
+    status: str
+    statusReason: str | None = None
+    cancelled: bool = False
 
 
 def _source_dict(item: dict[str, Any]) -> dict[str, Any]:
@@ -177,6 +195,77 @@ async def get_run(  # noqa: B008
         createdAt=run.created_at,
         stages=stages,
         rejections=[],
+    )
+
+
+@router.post("/runs/{runId}/cancel", response_model=CancelResponse, tags=["runs"])
+async def cancel_analysis(  # noqa: B008
+    runId: uuid.UUID,
+    session: AsyncSession = Depends(get_session),  # noqa: B008
+    current_user: dict[str, Any] = Depends(get_current_user),  # noqa: B008
+) -> CancelResponse:
+    """Отменяет ожидающий или выполняющийся анализ.
+
+    БД переводится в терминальный ``отменён``, ARQ-задача прерывается
+    (``allow_abort_jobs``), а флаг отмены заставляет узлы графа остановиться.
+    Повторная отмена идемпотентна; завершённые результаты не переписываются.
+    """
+    run = await session.get(AnalysisRun, runId)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Запуск не найден")
+    terminal = {
+        "завершён",
+        "не прошёл проверку",
+        "данные недоступны",
+        "ошибка",
+        STATUS_CANCELLED,
+    }
+    if run.status in terminal:
+        return CancelResponse(
+            id=run.id,
+            status=run.status,
+            statusReason=run.status_reason,
+            cancelled=run.status == STATUS_CANCELLED,
+        )
+
+    changed = await cancel_run(session, run_id=runId)
+    await session.commit()
+    await mark_cancelled(str(runId))
+
+    settings = get_settings()
+    pool = None
+    try:
+        pool = await create_pool(
+            RedisSettings.from_dsn(settings.redis_url.get_secret_value())
+        )
+        job = Job(job_id=str(runId), redis=pool)
+        try:
+            await job.abort(timeout=5.0)
+        except Exception as exc:  # noqa: BLE001 — отмена в БД уже выполнена
+            logger.warning("ARQ abort run_id=%s: %s", runId, exc)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Не удалось прервать ARQ job run_id=%s: %s", runId, exc)
+    finally:
+        if pool is not None:
+            await pool.close()
+
+    publisher = EventPublisher()
+    try:
+        await publisher.publish(
+            run_id=str(runId),
+            event="run.cancelled",
+            payload={"run_id": str(runId), "status": "cancelled"},
+        )
+    finally:
+        await publisher.close()
+
+    refreshed = await session.get(AnalysisRun, runId)
+    current = refreshed or run
+    return CancelResponse(
+        id=current.id,
+        status=current.status,
+        statusReason=current.status_reason,
+        cancelled=changed or current.status == STATUS_CANCELLED,
     )
 
 
@@ -398,7 +487,9 @@ async def get_run_result(  # noqa: B008
                         func.coalesce(func.sum(ChangeZone.area_km2), 0).label(
                             "area_km2"
                         ),
-                        func.count().label("zones_count"),
+                        func.coalesce(
+                            func.sum(func.ST_NumGeometries(ChangeZone.geom)), 0
+                        ).label("zones_count"),
                     )
                     .where(
                         ChangeZone.result_territory_id.in_(  # type: ignore[attr-defined]

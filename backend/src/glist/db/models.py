@@ -37,6 +37,7 @@ _COMMON_STATUSES = (
     "не прошёл проверку",
     "данные недоступны",
     "ошибка",
+    "отменён",
 )
 
 _STATUSES_SQL = ", ".join(f"'{s}'" for s in _COMMON_STATUSES)
