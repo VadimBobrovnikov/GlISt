@@ -38,6 +38,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Run? _run;
   String? _error;
   bool _finished = false;
+  bool _cancelled = false;
   Timer? _pollTimer;
 
   @override
@@ -108,7 +109,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return status == RunStatus.completed ||
         status == RunStatus.validationFailed ||
         status == RunStatus.error ||
-        status == RunStatus.noData;
+        status == RunStatus.noData ||
+        status == RunStatus.cancelled;
   }
 
   /// Понятная подпись состояния вместо фиксированного «выполняется…».
@@ -134,6 +136,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
         return 'данные недоступны';
       case RunStatus.error:
         return 'ошибка';
+      case RunStatus.cancelled:
+        return 'отменено';
       case RunStatus.unknown:
         return 'неизвестный статус';
     }
@@ -156,10 +160,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
           run.status == RunStatus.validationFailed) {
         await _openResult();
       } else if (run.status == RunStatus.error ||
-          run.status == RunStatus.noData) {
+          run.status == RunStatus.noData ||
+          run.status == RunStatus.cancelled) {
         _stopTimers();
         setState(() {
-          _error = run.statusReason ?? 'Не удалось выполнить анализ';
+          _cancelled = run.status == RunStatus.cancelled;
+          _error = run.statusReason ??
+              (_cancelled ? 'Анализ отменён пользователем' : 'Не удалось выполнить анализ');
         });
       }
     } on ApiException catch (error) {
@@ -190,7 +197,33 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  void _cancel() {
+  Future<void> _cancel() async {
+    final ApiClient? client = _client;
+    if (client == null || _cancelled || _finished) {
+      _backToQuery();
+      return;
+    }
+    _stopTimers();
+    try {
+      await client.cancelRun(widget.runId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _cancelled = true;
+        _error = 'Анализ отменён пользователем';
+      });
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error.message;
+      });
+    }
+  }
+
+  void _backToQuery() {
     _stopTimers();
     Navigator.of(context).pop();
   }
@@ -348,8 +381,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   const SizedBox(height: 28),
                   Center(
                     child: TextButton(
-                      onPressed: _cancel,
-                      child: const Text('Отменить и вернуться к запросу'),
+                      onPressed: _cancelled
+                          ? _backToQuery
+                          : () => unawaited(_cancel()),
+                      child: Text(
+                        _cancelled
+                            ? 'Вернуться к запросу'
+                            : 'Отменить и вернуться к запросу',
+                      ),
                     ),
                   ),
                 ],
@@ -424,7 +463,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ),
       child: Row(
         children: <Widget>[
-          const Icon(Icons.error_outline, color: AppColors.errorText),
+          Icon(
+            _cancelled ? Icons.cancel_outlined : Icons.error_outline,
+            color: AppColors.errorText,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

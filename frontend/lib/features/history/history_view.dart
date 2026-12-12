@@ -226,6 +226,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
           AppColors.accentSoft,
           AppColors.primary,
         ),
+      RunStatus.cancelled => (
+          'Отменено',
+          AppColors.border,
+          AppColors.muted,
+        ),
       RunStatus.unknown => (
           'Неизвестно',
           AppColors.border,

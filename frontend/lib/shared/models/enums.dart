@@ -9,6 +9,7 @@ enum RunStatus {
   validationFailed('не прошёл проверку'),
   noData('данные недоступны'),
   error('ошибка'),
+  cancelled('отменён'),
   unknown('неизвестно');
 
   const RunStatus(this.wireValue);

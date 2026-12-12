@@ -203,7 +203,14 @@ class ApiClient {
   String previewUrl(String runId, String period) =>
       absoluteUrl('/api/v1/runs/$runId/preview?period=$period');
 
-  /// GeoJSON зон изменений (упрощённая геометрия) для карты.
+  /// POST /api/v1/runs/{runId}/cancel — отмена ожидающего/выполняющегося анализа.
+  Future<void> cancelRun(String runId) async {
+    await _send(
+      () => _dio.post<dynamic>('/api/v1/runs/$runId/cancel'),
+    );
+  }
+
+  /// GET /api/v1/runs/{runId}/zones — GeoJSON зон изменений (упрощённая геометрия) для карты.
   Future<String> getRunZones(String runId) async {
     final Response<String> response = await _send(
       () => _dio.get<String>(
