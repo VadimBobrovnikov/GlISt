@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 from rasterio.enums import Resampling
 from rasterio.features import rasterize
-from rasterio.transform import Affine
+from rasterio.transform import Affine, array_bounds
 from rasterio.warp import transform_bounds, transform_geom
 
 from glist.agents.stages import get_stage_recorder
@@ -1311,9 +1311,17 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
             )
             grid_alignment = "end_reprojected_to_start"
         rows, cols = start_grid["shape"]
+        chunk_extent: list[float] | None = None
+        if start_grid["crs"]:
+            bounds = array_bounds(rows, cols, start_grid["transform"])
+            chunk_extent = list(
+                transform_bounds(start_grid["crs"], "EPSG:4326", *bounds)
+            )
         chunk_records.append(
             {
                 "bbox": chunk_bbox,
+                "chunk_index": chunk_index,
+                "extent": chunk_extent,
                 "start_ndvi": start_ndvi[:rows, :cols],
                 "end_ndvi": end_ndvi[:rows, :cols],
                 "start_grid": start_grid,
@@ -1402,6 +1410,7 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
         chunk_cols = int(record["cols"])
         chunk_transform = record["start_grid"]["transform"]
         chunk_crs = record["start_grid"]["crs"]
+        record_chunk_index = int(record.get("chunk_index") or 1)
         if "bbox_polygon" in aoi_source:
             chunk_aoi = np.ones((chunk_rows, chunk_cols), dtype=bool)
         else:
@@ -1422,29 +1431,26 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
         if not chunk_shared.any():
             continue
         with measure_operation("vectorize"):
+            class_masks = dict(
+                zip(
+                    ("retained", "lost", "new"),
+                    detect_changes(
+                        classify_vegetation(record["start_ndvi"], threshold),
+                        classify_vegetation(record["end_ndvi"], threshold),
+                        valid_mask=chunk_shared,
+                    ),
+                    strict=False,
+                )
+            )
             chunk_zones = build_change_zones(
-                dict(
-                    zip(
-                        ("retained", "lost", "new"),
-                        detect_changes(
-                            classify_vegetation(
-                                record["start_ndvi"], threshold
-                            ),
-                            classify_vegetation(
-                                record["end_ndvi"], threshold
-                            ),
-                            valid_mask=chunk_shared,
-                        ),
-                        strict=False,
-                    )
-                ),
+                class_masks,
                 chunk_transform,
                 chunk_crs,
                 territory_name,
                 min_area_m2,
             )
         for zone in chunk_zones:
-            zone["chunk_index"] = chunk_index
+            zone["chunk_index"] = record_chunk_index
         zones.extend(chunk_zones)
     if failed_chunks:
         # Часть участков не обработана: считаем полную площадь AOI по общей
@@ -1834,6 +1840,13 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
             "aoi_geometry": aoi_geometry,
             "aoi_source": aoi_source,
             "aoi_area_km2": territory_area_km2,
+            # Охваты участков: площади классов дедуплицируются только в полосах
+            # их перекрытия, полный ST_Union по всем зонам не нужен.
+            "chunk_extents": [
+                record["extent"]
+                for record in chunk_records
+                if record.get("extent")
+            ],
         }
     )
     return {

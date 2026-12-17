@@ -1,0 +1,203 @@
+{
+  "payload": {
+    "timings": {
+      "payload.fetch_geojson": 1.321,
+      "payload.json_loads": 3.932
+    },
+    "zones": 69695
+  },
+  "optimized": {
+    "payload_zones": 69695,
+    "batches": 14,
+    "components": 69695,
+    "timings": {
+      "save.json_dumps": 1.928,
+      "save.transfer_and_parse": 5.705,
+      "save.total": 7.633,
+      "save.per_zone_insert": 39.079,
+      "save.components": 0.068,
+      "zones.optimized_query": 0.304
+    },
+    "inserted": [
+      [
+        "lost",
+        28778,
+        "31476644.62"
+      ],
+      [
+        "new",
+        18575,
+        "17522619.97"
+      ],
+      [
+        "retained",
+        22342,
+        "761080568.39"
+      ]
+    ],
+    "zones": [
+      [
+        "lost",
+        31.47664462,
+        28778,
+        3815573
+      ],
+      [
+        "new",
+        17.52261997,
+        18575,
+        2392194
+      ],
+      [
+        "retained",
+        761.08056839,
+        22342,
+        10631361
+      ]
+    ]
+  },
+  "baseline": {
+    "payload_zones": 69695,
+    "components": 69695,
+    "timings": {
+      "save.json_dumps": 1.818,
+      "save.transfer_and_parse": 4.359,
+      "save.total": 6.177,
+      "save.union_insert": 95.187,
+      "save.area_update": 11.112,
+      "save.components": 0.038,
+      "save.area_third_pass_union": 292.569,
+      "zones.current_query": 409.959
+    },
+    "third_pass_areas": [
+      [
+        "lost",
+        31.47664526897788
+      ],
+      [
+        "new",
+        17.522619190743164
+      ],
+      [
+        "retained",
+        761.0805677323016
+      ]
+    ],
+    "zones": [
+      [
+        "lost",
+        31.47664526897788,
+        28649,
+        3817448
+      ],
+      [
+        "new",
+        17.522619190743164,
+        18510,
+        2393591
+      ],
+      [
+        "retained",
+        761.0805677323016,
+        22104,
+        10682433
+      ]
+    ]
+  },
+  "compare": {
+    "timings": {
+      "compare.point_coverage": 2.779
+    },
+    "reference": [
+      [
+        "lost",
+        "31476645.22",
+        28649
+      ],
+      [
+        "new",
+        "17522619.19",
+        18510
+      ],
+      [
+        "retained",
+        "761080574.43",
+        22104
+      ]
+    ],
+    "v1": [
+      [
+        "lost",
+        "31476645.28",
+        28778,
+        true
+      ],
+      [
+        "new",
+        "17522619.19",
+        18575,
+        true
+      ],
+      [
+        "retained",
+        "761080567.75",
+        22342,
+        true
+      ]
+    ],
+    "v2": [
+      [
+        "lost",
+        "31476645.28",
+        28778,
+        true,
+        false
+      ],
+      [
+        "new",
+        "17522619.19",
+        18575,
+        true,
+        false
+      ],
+      [
+        "retained",
+        "761080567.75",
+        22342,
+        true,
+        false
+      ]
+    ],
+    "symdifference": [
+      [
+        "lost",
+        16,
+        0
+      ],
+      [
+        "new",
+        9,
+        0
+      ],
+      [
+        "retained",
+        191,
+        0
+      ]
+    ],
+    "bbox_equal": [
+      [
+        "lost",
+        false
+      ],
+      [
+        "new",
+        true
+      ],
+      [
+        "retained",
+        true
+      ]
+    ]
+  }
+}

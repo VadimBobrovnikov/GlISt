@@ -19,6 +19,14 @@ from rasterio.transform import Affine
 TARGET_CRS = "EPSG:4326"
 DEFAULT_MIN_AREA_M2 = 1000.0
 CHANGE_CLASSES = ("retained", "lost", "new")
+# 4-связность: диагонально касающиеся пиксели остаются отдельными полигонами.
+# При 8-связности GDAL строит самокасающиеся кольца: на московском прогоне так
+# получалось ~22% невалидных геометрий (проверка ST_IsValid), а ST_MakeValid по
+# большим MultiPolygon растягивал сохранение на минуты. Площади совпадают:
+# диагональное касание не имеет площади (проверено на синтетической маске).
+POLYGON_CONNECTIVITY = 4
+# Очистка мелких областей: 8-связность склеивает диагональные пиксели маски.
+SIEVE_CONNECTIVITY = 8
 
 
 def pixel_area_m2(transform: Affine) -> float:
@@ -28,6 +36,25 @@ def pixel_area_m2(transform: Affine) -> float:
         - float(transform.b) * float(transform.d)
     )
     return determinant
+
+
+def _cleaned_mask(
+    mask: np.ndarray,
+    transform: Affine,
+    min_area_m2: float,
+) -> np.ndarray | None:
+    """Очищает маску класса от мелких областей (sieve), как при полигонализации."""
+    binary = mask.astype(bool).astype(np.uint8)
+    if not binary.any():
+        return None
+    area_per_pixel = pixel_area_m2(transform)
+    if area_per_pixel <= 0:
+        return None
+    sieve_size = max(1, int(math.ceil(min_area_m2 / area_per_pixel)))
+    cleaned: np.ndarray = rasterio.features.sieve(
+        binary, size=sieve_size, connectivity=SIEVE_CONNECTIVITY
+    )
+    return cleaned
 
 
 def mask_to_zones(
@@ -58,22 +85,16 @@ def mask_to_zones(
     if change_class not in CHANGE_CLASSES:
         raise ValueError(f"Недопустимый change_class: {change_class!r}")
 
-    binary = mask.astype(bool).astype(np.uint8)
-    if not binary.any():
+    cleaned = _cleaned_mask(mask, transform, min_area_m2)
+    if cleaned is None:
         return []
-
-    area_per_pixel = pixel_area_m2(transform)
-    if area_per_pixel <= 0:
-        return []
-    sieve_size = max(1, int(math.ceil(min_area_m2 / area_per_pixel)))
-    cleaned = rasterio.features.sieve(binary, size=sieve_size, connectivity=8)
 
     zones: list[dict[str, Any]] = []
     for geometry, value in rasterio.features.shapes(
         cleaned,
         mask=cleaned.astype(bool),
         transform=transform,
-        connectivity=8,
+        connectivity=POLYGON_CONNECTIVITY,
     ):
         if int(value) != 1:
             continue

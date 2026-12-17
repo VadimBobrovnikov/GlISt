@@ -16,7 +16,6 @@ from arq import create_pool
 from arq.connections import RedisSettings
 from arq.jobs import Job
 from fastapi import APIRouter, Depends, HTTPException, status
-from geoalchemy2 import Geography
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -314,24 +313,33 @@ async def get_run_zones(  # noqa: B008
     features: list[dict[str, Any]] = []
     zones_total = total_zones
     if dissolve:
-        union_geom = func.ST_Multi(
-            func.ST_CollectionExtract(
-                func.ST_MakeValid(func.ST_Union(ChangeZone.geom)),
-                3,
-            )
+        # Витринная геометрия упрощается один раз при сохранении результата
+        # (display_geom). Запрос карты больше не выполняет ST_Union: на Москве
+        # объединение 69 263 компонент занимало ~250 с, теперь — доли секунды.
+        # Старые результаты (display_geom IS NULL) считаются прежним способом.
+        display_geom = func.coalesce(
+            ChangeZone.display_geom,
+            func.ST_Multi(
+                func.ST_SimplifyPreserveTopology(ChangeZone.geom, 0.0002)
+            ),
         )
+        map_geom = func.ST_Multi(
+            func.ST_CollectionExtract(func.ST_Collect(display_geom), 3)
+        )
+        # Площадь класса берётся из статистики территории (по растру или
+        # объединению геометрий при сохранении), а не из суммы площадей строк:
+        # строки-зоны могут иметь пограничные нахлёсты, и сумма дала бы двойной
+        # учёт. Никаких ST_Union/ST_Area на запросе карты не остаётся.
         grouped_rows = (
             await session.execute(
                 select(  # type: ignore[call-overload]
                     ResultTerritory.territory_name,
                     ChangeZone.change_class,
-                    (
-                        func.ST_Area(union_geom.cast(Geography)) / 1000000.0
-                    ).label("area_km2"),
-                    func.ST_NumGeometries(union_geom).label("zones_count"),
-                    func.ST_AsGeoJSON(
-                        func.ST_SimplifyPreserveTopology(union_geom, 0.0002)
-                    ).label("geojson"),
+                    ResultTerritory.retained_area_km2,
+                    ResultTerritory.lost_area_km2,
+                    ResultTerritory.new_area_km2,
+                    func.ST_NumGeometries(map_geom).label("zones_count"),
+                    func.ST_AsGeoJSON(map_geom).label("geojson"),
                 )
                 .join(
                     ResultTerritory,
@@ -341,6 +349,9 @@ async def get_run_zones(  # noqa: B008
                 .group_by(
                     ResultTerritory.territory_name,
                     ChangeZone.change_class,
+                    ResultTerritory.retained_area_km2,
+                    ResultTerritory.lost_area_km2,
+                    ResultTerritory.new_area_km2,
                 )
             )
         ).all()
@@ -352,6 +363,11 @@ async def get_run_zones(  # noqa: B008
             except json.JSONDecodeError:
                 continue
             count = int(row.zones_count or 0)
+            class_area_km2 = {
+                "retained": row.retained_area_km2,
+                "lost": row.lost_area_km2,
+                "new": row.new_area_km2,
+            }.get(str(row.change_class))
             features.append(
                 {
                     "type": "Feature",
@@ -359,7 +375,7 @@ async def get_run_zones(  # noqa: B008
                     "properties": {
                         "territory_name": str(row.territory_name),
                         "change_class": str(row.change_class),
-                        "area_km2": round(float(row.area_km2 or 0), 6),
+                        "area_km2": round(float(class_area_km2 or 0), 6),
                         "zones_count": count,
                     },
                 }

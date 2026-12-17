@@ -500,6 +500,12 @@ class ChangeZone(SQLModel, table=True):
     )
     change_class: str = Field(nullable=False)
     geom: Any = Field(sa_type=Geometry(geometry_type="MultiPolygon", srid=4326), nullable=False)
+    # Упрощённая копия геометрии для карты (/zones): считается один раз при
+    # сохранении, чтобы выдача карты не запускала ST_Union/ST_Simplify на
+    # запросе. Точная статистика всегда считается по geom.
+    display_geom: Any = Field(
+        sa_type=Geometry(geometry_type="MultiPolygon", srid=4326), nullable=True
+    )
     area_m2: decimal.Decimal = Field(sa_type=Numeric(18, 2), nullable=False)
     area_km2: decimal.Decimal = Field(sa_type=Numeric(12, 4), nullable=False)
     period_start: date = Field(nullable=False)

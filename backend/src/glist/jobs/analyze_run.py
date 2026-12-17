@@ -15,7 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from geoalchemy2 import Geography
-from sqlalchemy import cast, func, select, text, update
+from sqlalchemy import cast, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from glist.agents.graph import build_graph
@@ -647,101 +647,276 @@ def _period_dates(graph_result: dict[str, Any]) -> tuple[date, date]:
     return start, end
 
 
-_INSERT_TEMP_ZONE_SQL = text(
-    "INSERT INTO {table} (chunk_index, change_class, geom) VALUES ("
-    ":chunk_index, :change_class, ST_SetSRID(ST_GeomFromGeoJSON(:geojson), 4326))"
+_MAX_ZONES_PER_STATEMENT = 5000
+# Допуск упрощения витринной геометрии для карты (как в /zones).
+_DISPLAY_TOLERANCE_DEG = 0.0002
+
+_INSERT_TEMP_ZONES_SQL = (
+    "INSERT INTO {table} (change_class, geom) "
+    "SELECT item->>'change_class', "
+    "ST_SetSRID(ST_GeomFromGeoJSON(item->'geometry'), 4326) "
+    "FROM jsonb_array_elements(CAST(:payload AS jsonb)) AS item"
 )
-_INSERT_UNION_ZONE_SQL = text(
-    """
-    INSERT INTO change_zone (
-        id, result_territory_id, change_class, geom, area_m2, area_km2,
-        period_start, period_end, cleaned, created_at
-    )
-    SELECT
-        gen_random_uuid(), :territory_id, change_class,
-        ST_Multi(ST_CollectionExtract(
-            ST_MakeValid(ST_Union(geom)), 3
-        )),
-        0, 0, :period_start, :period_end, true, now()
+_INSERT_STORED_ZONES_SQL = """
+INSERT INTO change_zone (
+    id, result_territory_id, change_class, geom, display_geom, area_m2, area_km2,
+    period_start, period_end, cleaned, created_at
+)
+SELECT
+    gen_random_uuid(), :territory_id, change_class, valid_geom,
+    ST_Multi(ST_SimplifyPreserveTopology(valid_geom, :tolerance)),
+    ST_Area(valid_geom::geography), ST_Area(valid_geom::geography) / 1000000.0,
+    :period_start, :period_end, true, now()
+FROM (
+    SELECT change_class,
+           CASE
+               WHEN ST_IsValid(geom) THEN ST_Multi(geom)
+               ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(geom), 3))
+           END AS valid_geom
     FROM {table}
-    GROUP BY chunk_index, change_class
-    """
+) prepared
+WHERE NOT ST_IsEmpty(valid_geom)
+"""
+_ZONE_STATS_SQL = """
+SELECT change_class, coalesce(sum(area_m2), 0) AS area_m2,
+       coalesce(sum(ST_NumGeometries(geom)), 0) AS components
+FROM change_zone
+WHERE result_territory_id = :territory_id
+GROUP BY change_class
+"""
+# Перекрытия окон участков: только там возможен двойной учёт площади.
+# Область ограничивается bbox территории: зоны обрезаны маской AOI, за его
+# пределами площади нет, а охваты сцен выходят за bbox заметно шире.
+_CHUNK_OVERLAPS_SQL = """
+WITH extents AS (
+    SELECT row_number() OVER () AS position,
+           ST_MakeEnvelope(
+               (item->>'west')::float8, (item->>'south')::float8,
+               (item->>'east')::float8, (item->>'north')::float8, 4326
+           ) AS box
+    FROM jsonb_array_elements(CAST(:extents AS jsonb)) AS item
+), shared AS (
+    SELECT ST_Union(ST_Intersection(a.box, b.box)) AS geom
+    FROM extents a
+    JOIN extents b ON a.position < b.position AND a.box && b.box
+    HAVING count(*) > 0
 )
+SELECT ST_AsText(
+    ST_Intersection(
+        geom,
+        ST_MakeEnvelope(:west, :south, :east, :north, 4326)
+    )
+)
+FROM shared
+"""
 
 
 async def _insert_zones_bulk(
     session: AsyncSession,
     *,
     territory_id: uuid.UUID,
-    valid: list[tuple[dict[str, Any], Any]],
+    zones: list[dict[str, Any]],
     period_start: date,
     period_end: date,
-) -> int:
-    """Сохраняет зоны через временную таблицу и union по классу.
+) -> dict[str, Any]:
+    """Сохраняет зоны пакетно — без ST_Union и без построчных INSERT.
 
-    Прямая вставка десятков тысяч полигонов с GiST-индексом и ``ST_MakeValid``
-    на строку занимала минуты. Здесь простые полигоны пишутся во временную
-    таблицу без индексов, затем PostGIS объединяет их по классу и делает
-    ``ST_MakeValid`` только для трёх итоговых геометрий. Площадь и все
-    компоненты сохраняются; число компонент считается через
-    ``ST_NumGeometries``.
+    Каждая зона Analyst хранится отдельной строкой: геометрия валидна по
+    построению (полигонализация с 4-связностью), компоненты и малые зоны не
+    теряются. ``ST_Union`` по десяткам тысяч полигонов занимал минуты (Москва:
+    69 263 компоненты — 249 с на один проход) и не менял покрытие.
+
+    Записи уходят одним JSON-массивом на пакет (вместо executemany по строке).
+    Площадь считается ``ST_Area(geography)`` по каждой зоне, витринная
+    (упрощённая) копия — один раз здесь, чтобы карта не считала simplify на
+    запросе.
+
+    Returns:
+        ``{"components": int, "area_m2": {class: Decimal}}`` — число зон и
+        площади классов (м²) для статистики территории.
     """
-    rows: list[dict[str, Any]] = []
-    for zone, _geom_expr in valid:
+    payload: list[dict[str, Any]] = []
+    for zone in zones:
         geometry = _zone_geometry(zone)
         change_class = str(zone.get("change_class") or "")
         if geometry is None or change_class not in ("retained", "lost", "new"):
             continue
-        rows.append(
-            {
-                "chunk_index": int(zone.get("chunk_index") or 0),
-                "change_class": change_class,
-                "geojson": json.dumps(geometry),
-            }
-        )
-    if not rows:
-        return 0
+        payload.append({"change_class": change_class, "geometry": geometry})
+    if not payload:
+        return {"components": 0, "area_m2": {}}
 
     table = f"tmp_zones_{uuid.uuid4().hex}"
     await session.execute(
         text(
             f"CREATE TEMP TABLE {table} "
-            "(chunk_index int, change_class text, "
-            "geom geometry(Geometry, 4326)) ON COMMIT DROP"
+            "(change_class text, geom geometry(Geometry, 4326)) ON COMMIT DROP"
         )
     )
-    insert_sql = text(_INSERT_TEMP_ZONE_SQL.text.format(table=table))
-    for start in range(0, len(rows), 1000):
-        await session.execute(insert_sql, rows[start : start + 1000])
+    insert_sql = text(_INSERT_TEMP_ZONES_SQL.format(table=table))
+    for start in range(0, len(payload), _MAX_ZONES_PER_STATEMENT):
+        batch = payload[start : start + _MAX_ZONES_PER_STATEMENT]
+        await session.execute(
+            insert_sql,
+            {"payload": json.dumps(batch, separators=(",", ":"))},
+        )
 
     await session.execute(
-        text(_INSERT_UNION_ZONE_SQL.text.format(table=table)),
+        text(_INSERT_STORED_ZONES_SQL.format(table=table)),
         {
             "territory_id": territory_id,
             "period_start": period_start,
             "period_end": period_end,
+            "tolerance": _DISPLAY_TOLERANCE_DEG,
         },
     )
-    area_expr = func.ST_Area(ChangeZone.geom.cast(Geography))
-    await session.execute(
-        update(ChangeZone)
-        .where(
-            ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
-        )
-        .values(
-            area_m2=area_expr,
-            area_km2=area_expr / 1000000.0,
-        )
-    )
-    components = await session.scalar(
-        select(
-            func.coalesce(func.sum(func.ST_NumGeometries(ChangeZone.geom)), 0)
-        ).where(
-            ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
-        )
-    )
     await session.execute(text(f"DROP TABLE IF EXISTS {table}"))
-    return int(components or 0)
+
+    stats = (
+        await session.execute(
+            text(_ZONE_STATS_SQL), {"territory_id": territory_id}
+        )
+    ).all()
+    components = 0
+    area_m2: dict[str, Decimal] = {}
+    for row in stats:
+        components += int(row.components or 0)
+        area_m2[str(row.change_class)] = Decimal(str(row.area_m2 or 0))
+    return {"components": components, "area_m2": area_m2}
+
+
+def _bbox(raw: object) -> list[float] | None:
+    """Возвращает bbox территории (west, south, east, north) или None."""
+    if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+        return None
+    try:
+        return [float(value) for value in raw]
+    except (TypeError, ValueError):
+        return None
+
+
+def _chunk_extents(raw: object) -> list[dict[str, Any]]:
+    """Охваты растра участков (lon/lat bbox) для поиска перекрытий.
+
+    Окна участков перекрываются на десятки пикселей (окно чтения сцен шире
+    bbox), поэтому площади классов нужно считать с дедупликацией перекрытий.
+    Некорректные значения пропускаются.
+    """
+    extents: list[dict[str, Any]] = []
+    for item in _as_list(raw):
+        if not isinstance(item, (list, tuple)) or len(item) != 4:
+            continue
+        try:
+            west, south, east, north = (float(value) for value in item)
+        except (TypeError, ValueError):
+            continue
+        extents.append({"west": west, "south": south, "east": east, "north": north})
+    return extents
+
+
+async def _class_areas_km2(
+    session: AsyncSession,
+    *,
+    territory_id: uuid.UUID,
+    stored: dict[str, Any],
+    chunk_extents: list[dict[str, Any]],
+    aoi_bbox: list[float] | None,
+) -> dict[str, Decimal]:
+    """Площади классов территории в км² без полного ST_Union.
+
+    Сумма площадей строк завышена там, где охваты участков перекрываются
+    (Москва: +3.8%). Перекрытия возможны только внутри пересечений охватов,
+    поэтому площадь класса считается как
+    ``сумма зон вне перекрытий + объединение зон внутри перекрытий``: дедупликация
+    выполняется только для узких полос на швах участков, а не для всего набора.
+    """
+    classes = ("retained", "lost", "new")
+    stored_area = _as_dict(stored.get("area_m2"))
+    if not stored_area:
+        return await _class_areas_union(session, territory_id)
+
+    overlaps_wkt = ""
+    if len(chunk_extents) > 1 and aoi_bbox is not None and len(aoi_bbox) == 4:
+        overlaps_wkt = str(
+            await session.scalar(
+                text(_CHUNK_OVERLAPS_SQL),
+                {
+                    "extents": json.dumps(
+                        chunk_extents, separators=(",", ":")
+                    ),
+                    "west": float(aoi_bbox[0]),
+                    "south": float(aoi_bbox[1]),
+                    "east": float(aoi_bbox[2]),
+                    "north": float(aoi_bbox[3]),
+                },
+            )
+            or ""
+        )
+    if not overlaps_wkt:
+        return {
+            change_class: Decimal(str(stored_area.get(change_class, 0)))
+            / Decimal(1000000)
+            for change_class in classes
+        }
+
+    areas: dict[str, Decimal] = {}
+    overlap_geom = func.ST_GeomFromText(overlaps_wkt, 4326)
+    for change_class in classes:
+        outside_union = func.ST_Multi(
+            func.ST_CollectionExtract(
+                func.ST_MakeValid(func.ST_Union(ChangeZone.geom)), 3
+            )
+        )
+        in_overlap = func.ST_Intersects(ChangeZone.geom, overlap_geom)
+        outside = await session.scalar(
+            select(func.coalesce(func.sum(ChangeZone.area_m2), 0)).where(
+                ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
+                ChangeZone.change_class == change_class,  # type: ignore[arg-type]
+                func.not_(in_overlap),
+            )
+        )
+        overlap_area = await session.scalar(
+            select(
+                func.coalesce(
+                    func.ST_Area(outside_union.cast(Geography)), 0
+                )
+            ).where(
+                ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
+                ChangeZone.change_class == change_class,  # type: ignore[arg-type]
+                in_overlap,
+            )
+        )
+        total = Decimal(str(outside or 0)) + Decimal(str(overlap_area or 0))
+        areas[change_class] = total / Decimal(1000000)
+    return areas
+
+
+async def _class_areas_union(
+    session: AsyncSession,
+    territory_id: uuid.UUID,
+) -> dict[str, Decimal]:
+    """Резервный путь: площади по объединению геометрий (для старых данных)."""
+    classes = ("retained", "lost", "new")
+    areas: dict[str, Decimal] = {}
+    for change_class in classes:
+        union_geom = func.ST_Multi(
+            func.ST_CollectionExtract(
+                func.ST_MakeValid(func.ST_Union(ChangeZone.geom)),
+                3,
+            )
+        )
+        area_value = await session.scalar(
+            select(
+                func.coalesce(
+                    func.ST_Area(union_geom.cast(Geography)) / 1000000.0,
+                    0,
+                )
+            ).where(
+                ChangeZone.result_territory_id == territory_id,  # type: ignore[arg-type]
+                ChangeZone.change_class == change_class,  # type: ignore[arg-type]
+            )
+        )
+        areas[change_class] = Decimal(str(area_value or 0))
+    return areas
 
 
 async def _save_territories(
@@ -765,6 +940,7 @@ async def _save_territories(
 
     total_area = Decimal("0")
     zones_count = 0
+    chunk_extents = _chunk_extents(context.get("chunk_extents"))
     raw_aoi_geometry = context.get("aoi_geometry")
     aoi_geometry = (
         raw_aoi_geometry
@@ -773,18 +949,16 @@ async def _save_territories(
         else None
     )
     for position, (name, group) in enumerate(list(grouped.items())[:5], start=1):
-        valid = [
-            (zone, _zone_geom_expr(zone))
-            for zone in group
-            if _zone_geometry(zone) is not None
-        ]
-        if not valid:
+        zone_with_geometry = next(
+            (zone for zone in group if _zone_geometry(zone) is not None), None
+        )
+        if zone_with_geometry is None:
             continue
 
         aoi_expr = (
             _zone_geom_expr({"geometry": aoi_geometry})
             if aoi_geometry is not None
-            else valid[0][1]
+            else _zone_geom_expr(zone_with_geometry)
         )
         aoi = AreaOfInterest(
             name=name,
@@ -820,41 +994,22 @@ async def _save_territories(
         session.add(territory)
         await session.flush()
 
-        zones_count += await _insert_zones_bulk(
+        inserted = await _insert_zones_bulk(
             session,
             territory_id=territory.id,
-            valid=valid,
+            zones=group,
             period_start=period_start,
             period_end=period_end,
         )
+        zones_count += int(inserted["components"])
 
-        area_by_class: dict[str, Decimal] = {
-            "retained": Decimal("0"),
-            "lost": Decimal("0"),
-            "new": Decimal("0"),
-        }
-        # Площадь считается по объединению полигонов класса, а не по сумме
-        # площадей: соседние участки/дубликаты на швах иначе учитывались бы
-        # дважды, и карта показывала бы наложение зон одного класса.
-        for change_class in area_by_class:
-            union_geom = func.ST_Multi(
-                func.ST_CollectionExtract(
-                    func.ST_MakeValid(func.ST_Union(ChangeZone.geom)),
-                    3,
-                )
-            )
-            area_value = await session.scalar(
-                select(
-                    func.coalesce(
-                        func.ST_Area(union_geom.cast(Geography)) / 1000000.0,
-                        0,
-                    )
-                ).where(
-                    ChangeZone.result_territory_id == territory.id,  # type: ignore[arg-type]
-                    ChangeZone.change_class == change_class,  # type: ignore[arg-type]
-                )
-            )
-            area_by_class[change_class] = Decimal(str(area_value or 0))
+        area_by_class = await _class_areas_km2(
+            session,
+            territory_id=territory.id,
+            stored=inserted,
+            chunk_extents=chunk_extents,
+            aoi_bbox=_bbox(context.get("bbox")),
+        )
 
         territory.retained_area_km2 = area_by_class["retained"]
         territory.lost_area_km2 = area_by_class["lost"]
