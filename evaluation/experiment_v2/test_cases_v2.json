@@ -1,0 +1,3632 @@
+{
+ "version": "v2",
+ "generated_by": "evaluation/experiment_v2/build_cases.py",
+ "reference_source": "evaluation/test_cases.json (эталоны заданы до прогона)",
+ "evaluation_cutoff": "2026-12-02",
+ "counts": {
+  "interpretation": 60,
+  "e2e": 30,
+  "invalid": 10,
+  "e2e_small": 24,
+  "e2e_medium": 4,
+  "e2e_large": 2,
+  "total": 100
+ },
+ "cases": [
+  {
+   "id": "I-VEG-01",
+   "kind": "interpretation",
+   "source_id": "VEG-01",
+   "query": "Оцени изменение растительности в Ханты-Мансийске с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Ханты-Мансийск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 61.0042,
+     "lon": 69.0019
+    },
+    "plausible_area_km2": [
+     169.0,
+     507.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-02",
+   "kind": "interpretation",
+   "source_id": "VEG-02",
+   "query": "Как изменилась зеленая зона Сыктывкара с 2020-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Сыктывкар",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 61.6688,
+     "lon": 50.8372
+    },
+    "plausible_area_km2": [
+     76.0,
+     228.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-03",
+   "kind": "interpretation",
+   "source_id": "VEG-03",
+   "query": "Проанализируй состояние растительности в Петрозаводске с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Петрозаводск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 61.7849,
+     "lon": 34.3469
+    },
+    "plausible_area_km2": [
+     67.5,
+     202.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-04",
+   "kind": "interpretation",
+   "source_id": "VEG-04",
+   "query": "Покажи динамику NDVI в Иркутске с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Иркутск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 52.287,
+     "lon": 104.305
+    },
+    "plausible_area_km2": [
+     138.5,
+     415.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-05",
+   "kind": "interpretation",
+   "source_id": "VEG-05",
+   "query": "Оцени деградацию зеленых насаждений Красноярска с 2020-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Красноярск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 56.0153,
+     "lon": 92.8932
+    },
+    "plausible_area_km2": [
+     174.0,
+     522.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-06",
+   "kind": "interpretation",
+   "source_id": "VEG-06",
+   "query": "Как изменилась растительность в Томске с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Томск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 56.4846,
+     "lon": 84.9476
+    },
+    "plausible_area_km2": [
+     147.0,
+     441.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-07",
+   "kind": "interpretation",
+   "source_id": "VEG-07",
+   "query": "Проанализируй зеленую зону Брянска с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Брянск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 53.2434,
+     "lon": 34.3634
+    },
+    "plausible_area_km2": [
+     93.0,
+     279.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-08",
+   "kind": "interpretation",
+   "source_id": "VEG-08",
+   "query": "Оцени изменение растительного покрова Тулы с 2020-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Тула",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 54.1961,
+     "lon": 37.6182
+    },
+    "plausible_area_km2": [
+     73.0,
+     219.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-09",
+   "kind": "interpretation",
+   "source_id": "VEG-09",
+   "query": "Как изменилась растительность в районе Хамовники города Москвы с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Хамовники",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.73,
+     "lon": 37.575
+    },
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-10",
+   "kind": "interpretation",
+   "source_id": "VEG-10",
+   "query": "Оцени зеленую зону района Якиманка города Москвы с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Якиманка",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.735,
+     "lon": 37.615
+    },
+    "plausible_area_km2": [
+     0.5,
+     30.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-11",
+   "kind": "interpretation",
+   "source_id": "VEG-11",
+   "query": "Проанализируй растительность района Замоскворечье города Москвы с 2020-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Замоскворечье",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.736,
+     "lon": 37.63
+    },
+    "plausible_area_km2": [
+     0.5,
+     30.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-12",
+   "kind": "interpretation",
+   "source_id": "VEG-12",
+   "query": "Как изменились зеленые насаждения Тверского района города Москвы с 2021-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Тверской",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.765,
+     "lon": 37.605
+    },
+    "plausible_area_km2": [
+     0.5,
+     30.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2021-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-13",
+   "kind": "interpretation",
+   "source_id": "VEG-13",
+   "query": "Оцени изменение растительности в парке Сокольники в Москве с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Сокольники",
+    "type": "park",
+    "parent": "Москва",
+    "kinds": [
+     "park"
+    ],
+    "centroid": {
+     "lat": 55.793,
+     "lon": 37.675
+    },
+    "plausible_area_km2": [
+     0.05,
+     50.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-14",
+   "kind": "interpretation",
+   "source_id": "VEG-14",
+   "query": "Как изменилась зеленая зона парка Коломенское в Москве с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Коломенское",
+    "type": "park",
+    "parent": "Москва",
+    "kinds": [
+     "park"
+    ],
+    "centroid": {
+     "lat": 55.667,
+     "lon": 37.67
+    },
+    "plausible_area_km2": [
+     0.05,
+     50.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-15",
+   "kind": "interpretation",
+   "source_id": "VEG-15",
+   "query": "Покажи изменение растительности в Выборгском районе города Санкт-Петербурга с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Выборгский",
+    "type": "district",
+    "parent": "Санкт-Петербург",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 60.037,
+     "lon": 30.32
+    },
+    "plausible_area_km2": [
+     5.0,
+     200.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-16",
+   "kind": "interpretation",
+   "source_id": "VEG-16",
+   "query": "Оцени зеленую зону Центрального района города Санкт-Петербурга с 2020-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Центральный",
+    "type": "district",
+    "parent": "Санкт-Петербург",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 59.94,
+     "lon": 30.36
+    },
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-18",
+   "kind": "interpretation",
+   "source_id": "VEG-18",
+   "query": "Как изменилась растительность в Вахитовском районе города Казани с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Вахитовский",
+    "type": "district",
+    "parent": "Казань",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.78,
+     "lon": 49.12
+    },
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-19",
+   "kind": "interpretation",
+   "source_id": "VEG-19",
+   "query": "Оцени зеленые насаждения Кировского района города Казани с 2020-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Кировский",
+    "type": "district",
+    "parent": "Казань",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.79,
+     "lon": 49.05
+    },
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-20",
+   "kind": "interpretation",
+   "source_id": "VEG-20",
+   "query": "Покажи изменение растительности в парке Горкинско-Ометьевский лес в Казани с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Горкинско-Ометьевский лес",
+    "type": "park",
+    "parent": "Казань",
+    "kinds": [
+     "park"
+    ],
+    "centroid": {
+     "lat": 55.76,
+     "lon": 49.22
+    },
+    "plausible_area_km2": [
+     0.05,
+     50.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-VEG-30",
+   "kind": "interpretation",
+   "source_id": "VEG-30",
+   "query": "Оцени изменение растительности в районе Хамовники города Москвы за последние 3 года",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "expected_territory": {
+    "name": "Хамовники",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.73,
+     "lon": 37.575
+    },
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "expected_period": {
+    "kind": "relative",
+    "relative_years": 3,
+    "start": "2023-12-03",
+    "end": "2026-12-02",
+    "event_date": null,
+    "cutoff": "2026-12-02",
+    "tolerance_days": 7
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-01",
+   "kind": "interpretation",
+   "source_id": "BLD-01",
+   "query": "Оцени изменение застройки в Москве с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Москва",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7558,
+     "lon": 37.6173
+    },
+    "plausible_area_km2": [
+     1280.5,
+     3841.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-02",
+   "kind": "interpretation",
+   "source_id": "BLD-02",
+   "query": "Как изменилась застройка Казани с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Казань",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7963,
+     "lon": 49.1088
+    },
+    "plausible_area_km2": [
+     212.5,
+     637.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-03",
+   "kind": "interpretation",
+   "source_id": "BLD-03",
+   "query": "Покажи появление новых зданий в Екатеринбурге с 2020-06-01 по 2025-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Екатеринбург",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 56.8389,
+     "lon": 60.6057
+    },
+    "plausible_area_km2": [
+     573.5,
+     1720.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2025-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-04",
+   "kind": "interpretation",
+   "source_id": "BLD-04",
+   "query": "Оцени рост застроенных территорий Новосибирска с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Новосибирск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.0084,
+     "lon": 82.9357
+    },
+    "plausible_area_km2": [
+     251.5,
+     754.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-05",
+   "kind": "interpretation",
+   "source_id": "BLD-05",
+   "query": "Проанализируй изменение застройки Краснодара с 2020-06-01 по 2025-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Краснодар",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 45.0355,
+     "lon": 38.9753
+    },
+    "plausible_area_km2": [
+     169.5,
+     508.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2025-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-06",
+   "kind": "interpretation",
+   "source_id": "BLD-06",
+   "query": "Как изменилась застройка Тюмени с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Тюмень",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 57.1522,
+     "lon": 65.5272
+    },
+    "plausible_area_km2": [
+     349.0,
+     1047.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-07",
+   "kind": "interpretation",
+   "source_id": "BLD-07",
+   "query": "Оцени новую застройку Сочи с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Сочи",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 43.5855,
+     "lon": 39.7231
+    },
+    "plausible_area_km2": [
+     88.0,
+     264.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-08",
+   "kind": "interpretation",
+   "source_id": "BLD-08",
+   "query": "Покажи рост зданий во Владивостоке с 2020-06-01 по 2025-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Владивосток",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 43.1155,
+     "lon": 131.8855
+    },
+    "plausible_area_km2": [
+     165.5,
+     496.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2025-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-09",
+   "kind": "interpretation",
+   "source_id": "BLD-09",
+   "query": "Проанализируй застройку Белгорода с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Белгород",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 50.5977,
+     "lon": 36.5858
+    },
+    "plausible_area_km2": [
+     76.5,
+     229.5
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-10",
+   "kind": "interpretation",
+   "source_id": "BLD-10",
+   "query": "Оцени изменение застройки Калининграда с 2020-06-01 по 2025-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Калининград",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 54.7104,
+     "lon": 20.4522
+    },
+    "plausible_area_km2": [
+     112.0,
+     336.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2025-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-11",
+   "kind": "interpretation",
+   "source_id": "BLD-11",
+   "query": "Как изменилась застройка в районе Хамовники города Москвы с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Хамовники",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.73,
+     "lon": 37.575
+    },
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-12",
+   "kind": "interpretation",
+   "source_id": "BLD-12",
+   "query": "Оцени появление новых зданий в Пресненском районе города Москвы с 2018-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Пресненский",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.755,
+     "lon": 37.57
+    },
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-13",
+   "kind": "interpretation",
+   "source_id": "BLD-13",
+   "query": "Покажи изменение застройки района Арбат города Москвы с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Арбат",
+    "type": "district",
+    "parent": "Москва",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.75,
+     "lon": 37.59
+    },
+    "plausible_area_km2": [
+     0.5,
+     20.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-14",
+   "kind": "interpretation",
+   "source_id": "BLD-14",
+   "query": "Проанализируй застройку Приморского района города Санкт-Петербурга с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Приморский",
+    "type": "district",
+    "parent": "Санкт-Петербург",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 60.0,
+     "lon": 30.22
+    },
+    "plausible_area_km2": [
+     5.0,
+     200.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-15",
+   "kind": "interpretation",
+   "source_id": "BLD-15",
+   "query": "Оцени строительство в Московском районе города Казани с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Московский",
+    "type": "district",
+    "parent": "Казань",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.82,
+     "lon": 49.05
+    },
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-16",
+   "kind": "interpretation",
+   "source_id": "BLD-16",
+   "query": "Как изменилась застройка Академического района города Екатеринбурга с 2019-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Академический",
+    "type": "district",
+    "parent": "Екатеринбург",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 56.79,
+     "lon": 60.54
+    },
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-17",
+   "kind": "interpretation",
+   "source_id": "BLD-17",
+   "query": "Покажи новые здания в Ленинском районе города Новосибирска с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Ленинский",
+    "type": "district",
+    "parent": "Новосибирск",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 54.98,
+     "lon": 82.9
+    },
+    "plausible_area_km2": [
+     5.0,
+     150.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-18",
+   "kind": "interpretation",
+   "source_id": "BLD-18",
+   "query": "Оцени изменение застройки Советского района города Нижнего Новгорода с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Советский",
+    "type": "district",
+    "parent": "Нижний Новгород",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 56.29,
+     "lon": 44.03
+    },
+    "plausible_area_km2": [
+     5.0,
+     150.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-19",
+   "kind": "interpretation",
+   "source_id": "BLD-19",
+   "query": "Проанализируй промышленную застройку Промышленного района города Самары с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Промышленный",
+    "type": "district",
+    "parent": "Самара",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 53.24,
+     "lon": 50.22
+    },
+    "plausible_area_km2": [
+     5.0,
+     150.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-BLD-20",
+   "kind": "interpretation",
+   "source_id": "BLD-20",
+   "query": "Оцени появление застройки в Кировском районе города Ростова-на-Дону с 2019-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "expected_territory": {
+    "name": "Кировский",
+    "type": "district",
+    "parent": "Ростов-на-Дону",
+    "kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 47.23,
+     "lon": 39.75
+    },
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "expected_period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-01",
+   "kind": "interpretation",
+   "source_id": "FLD-01",
+   "query": "Оцени зоны затопления в Тулуне на 29 июня 2019 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Тулун",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 54.5576,
+     "lon": 100.5757
+    },
+    "plausible_area_km2": [
+     67.0,
+     201.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2019-06-29",
+    "end": "2019-06-29",
+    "event_date": "2019-06-29",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-02",
+   "kind": "interpretation",
+   "source_id": "FLD-02",
+   "query": "Покажи затопление в Иркутске 29 июня 2019 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Иркутск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 52.287,
+     "lon": 104.305
+    },
+    "plausible_area_km2": [
+     138.5,
+     415.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2019-06-29",
+    "end": "2019-06-29",
+    "event_date": "2019-06-29",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-03",
+   "kind": "interpretation",
+   "source_id": "FLD-03",
+   "query": "Определи зоны подтопления в Комсомольске-на-Амуре 20 августа 2019 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Комсомольск-на-Амуре",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 50.5503,
+     "lon": 137.0079
+    },
+    "plausible_area_km2": [
+     162.5,
+     487.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2019-08-20",
+    "end": "2019-08-20",
+    "event_date": "2019-08-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-04",
+   "kind": "interpretation",
+   "source_id": "FLD-04",
+   "query": "Проанализируй паводок в Хабаровске 5 сентября 2019 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Хабаровск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 48.4827,
+     "lon": 135.0838
+    },
+    "plausible_area_km2": [
+     191.5,
+     574.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2019-09-05",
+    "end": "2019-09-05",
+    "event_date": "2019-09-05",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-05",
+   "kind": "interpretation",
+   "source_id": "FLD-05",
+   "query": "Покажи разлив реки в Благовещенске 25 июля 2020 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Благовещенск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 50.2907,
+     "lon": 127.5272
+    },
+    "plausible_area_km2": [
+     160.5,
+     481.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2020-07-25",
+    "end": "2020-07-25",
+    "event_date": "2020-07-25",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-06",
+   "kind": "interpretation",
+   "source_id": "FLD-06",
+   "query": "Оцени наводнение в Комсомольске-на-Амуре 15 августа 2020 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Комсомольск-на-Амуре",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 50.5503,
+     "lon": 137.0079
+    },
+    "plausible_area_km2": [
+     162.5,
+     487.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2020-08-15",
+    "end": "2020-08-15",
+    "event_date": "2020-08-15",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-07",
+   "kind": "interpretation",
+   "source_id": "FLD-07",
+   "query": "Определи затопленные территории в Якутске 20 мая 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Якутск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 62.0355,
+     "lon": 129.6755
+    },
+    "plausible_area_km2": [
+     61.0,
+     183.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2021-05-20",
+    "end": "2021-05-20",
+    "event_date": "2021-05-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-08",
+   "kind": "interpretation",
+   "source_id": "FLD-08",
+   "query": "Покажи зоны затопления в Керчи 18 июня 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Керчь",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 45.3531,
+     "lon": 36.4746
+    },
+    "plausible_area_km2": [
+     54.0,
+     162.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2021-06-18",
+    "end": "2021-06-18",
+    "event_date": "2021-06-18",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-09",
+   "kind": "interpretation",
+   "source_id": "FLD-09",
+   "query": "Оцени последствия паводка в Сочи 5 июля 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Сочи",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 43.5855,
+     "lon": 39.7231
+    },
+    "plausible_area_km2": [
+     88.0,
+     264.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2021-07-05",
+    "end": "2021-07-05",
+    "event_date": "2021-07-05",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-10",
+   "kind": "interpretation",
+   "source_id": "FLD-10",
+   "query": "Покажи зоны подтопления в Симферополе 18 июня 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Симферополь",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 44.9521,
+     "lon": 34.1024
+    },
+    "plausible_area_km2": [
+     53.5,
+     160.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2021-06-18",
+    "end": "2021-06-18",
+    "event_date": "2021-06-18",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-11",
+   "kind": "interpretation",
+   "source_id": "FLD-11",
+   "query": "Оцени зоны затопления в Оренбурге 10 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Оренбург",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 51.7682,
+     "lon": 55.0969
+    },
+    "plausible_area_km2": [
+     129.5,
+     388.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-04-10",
+    "end": "2024-04-10",
+    "event_date": "2024-04-10",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-12",
+   "kind": "interpretation",
+   "source_id": "FLD-12",
+   "query": "Покажи затопление в Орске 8 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Орск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 51.229,
+     "lon": 58.4753
+    },
+    "plausible_area_km2": [
+     292.0,
+     876.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-04-08",
+    "end": "2024-04-08",
+    "event_date": "2024-04-08",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-13",
+   "kind": "interpretation",
+   "source_id": "FLD-13",
+   "query": "Определи зоны затопления в Тюмени 20 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Тюмень",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 57.1522,
+     "lon": 65.5272
+    },
+    "plausible_area_km2": [
+     349.0,
+     1047.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-04-20",
+    "end": "2024-04-20",
+    "event_date": "2024-04-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-14",
+   "kind": "interpretation",
+   "source_id": "FLD-14",
+   "query": "Проанализируй паводок в Кургане 15 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Курган",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.4408,
+     "lon": 65.3411
+    },
+    "plausible_area_km2": [
+     196.5,
+     589.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-04-15",
+    "end": "2024-04-15",
+    "event_date": "2024-04-15",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-15",
+   "kind": "interpretation",
+   "source_id": "FLD-15",
+   "query": "Покажи зоны затопления в Астрахани 20 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Астрахань",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 46.3497,
+     "lon": 48.0408
+    },
+    "plausible_area_km2": [
+     104.5,
+     313.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-04-20",
+    "end": "2024-04-20",
+    "event_date": "2024-04-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-16",
+   "kind": "interpretation",
+   "source_id": "FLD-16",
+   "query": "Оцени наводнение в Волгограде 15 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Волгоград",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 48.708,
+     "lon": 44.5133
+    },
+    "plausible_area_km2": [
+     429.5,
+     1288.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-04-15",
+    "end": "2024-04-15",
+    "event_date": "2024-04-15",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-17",
+   "kind": "interpretation",
+   "source_id": "FLD-17",
+   "query": "Определи затопленные территории в Санкт-Петербурге 30 сентября 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Санкт-Петербург",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 59.9343,
+     "lon": 30.3351
+    },
+    "plausible_area_km2": [
+     719.5,
+     2158.5
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-09-30",
+    "end": "2024-09-30",
+    "event_date": "2024-09-30",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-18",
+   "kind": "interpretation",
+   "source_id": "FLD-18",
+   "query": "Покажи зоны подтопления в Калининграде 20 июля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Калининград",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 54.7104,
+     "lon": 20.4522
+    },
+    "plausible_area_km2": [
+     112.0,
+     336.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-07-20",
+    "end": "2024-07-20",
+    "event_date": "2024-07-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-19",
+   "kind": "interpretation",
+   "source_id": "FLD-19",
+   "query": "Оцени паводок в Архангельске 20 мая 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Архангельск",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 64.5393,
+     "lon": 40.5184
+    },
+    "plausible_area_km2": [
+     147.0,
+     441.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-05-20",
+    "end": "2024-05-20",
+    "event_date": "2024-05-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "I-FLD-20",
+   "kind": "interpretation",
+   "source_id": "FLD-20",
+   "query": "Покажи разлив реки в Сыктывкаре 15 мая 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "expected_territory": {
+    "name": "Сыктывкар",
+    "type": "city",
+    "parent": null,
+    "kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 61.6688,
+     "lon": 50.8372
+    },
+    "plausible_area_km2": [
+     76.0,
+     228.0
+    ]
+   },
+   "expected_period": {
+    "kind": "event",
+    "start": "2024-05-15",
+    "end": "2024-05-15",
+    "event_date": "2024-05-15",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze"
+  },
+  {
+   "id": "E-VEG-09",
+   "query": "Как изменилась растительность в районе Хамовники города Москвы с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Хамовники",
+    "object_type": "district",
+    "parent": "Москва",
+    "expected_name": "Хамовники",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.73,
+     "lon": 37.575
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-09",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-12",
+   "query": "Как изменились зеленые насаждения Тверского района города Москвы с 2021-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Тверской",
+    "object_type": "district",
+    "parent": "Москва",
+    "expected_name": "Тверской",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.765,
+     "lon": 37.605
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     0.5,
+     30.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2021-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": true,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-12",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-13",
+   "query": "Оцени изменение растительности в парке Сокольники в Москве с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Сокольники",
+    "object_type": "park",
+    "parent": "Москва",
+    "expected_name": "Сокольники",
+    "expected_kinds": [
+     "park"
+    ],
+    "centroid": {
+     "lat": 55.793,
+     "lon": 37.675
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     0.05,
+     50.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-13",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-15",
+   "query": "Покажи изменение растительности в Выборгском районе города Санкт-Петербурга с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Выборгский",
+    "object_type": "district",
+    "parent": "Санкт-Петербург",
+    "expected_name": "Выборгский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 60.037,
+     "lon": 30.32
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     5.0,
+     200.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-15",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-16",
+   "query": "Оцени зеленую зону Центрального района города Санкт-Петербурга с 2020-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Центральный",
+    "object_type": "district",
+    "parent": "Санкт-Петербург",
+    "expected_name": "Центральный",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 59.94,
+     "lon": 30.36
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": true,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-16",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-18",
+   "query": "Как изменилась растительность в Вахитовском районе города Казани с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Вахитовский",
+    "object_type": "district",
+    "parent": "Казань",
+    "expected_name": "Вахитовский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.78,
+     "lon": 49.12
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-18",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-19",
+   "query": "Оцени зеленые насаждения Кировского района города Казани с 2020-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Кировский",
+    "object_type": "district",
+    "parent": "Казань",
+    "expected_name": "Кировский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.79,
+     "lon": 49.05
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-19",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-21",
+   "query": "Проанализируй зеленую зону Верх-Исетского района города Екатеринбурга с 2019-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Верх-Исетский",
+    "object_type": "district",
+    "parent": "Екатеринбург",
+    "expected_name": "Верх-Исетский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 56.83,
+     "lon": 60.55
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     5.0,
+     150.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-21",
+   "size_class": "small"
+  },
+  {
+   "id": "E-VEG-01",
+   "query": "Оцени изменение растительности в Ханты-Мансийске с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Ханты-Мансийск",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Ханты-Мансийск",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 61.0042,
+     "lon": 69.0019
+    },
+    "reference_area_km2": 338.0,
+    "plausible_area_km2": [
+     169.0,
+     507.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": {
+    "source": "Global Forest Watch / Hansen GFC-2023 v1.11, tree cover loss (30 м, год потери)",
+    "url": "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2023-v1.11/",
+    "validation": "vegetation_loss_vs_tree_cover_loss",
+    "applicability": "partial",
+    "note": "Сравнивается только класс «растительность исчезла» с годом потери древесного покрова; NDVI-изменение не равно подтверждённой потере покрова, поэтому метрики трактуются как пространственное согласие."
+   },
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "VEG-01",
+   "size_class": "medium"
+  },
+  {
+   "id": "E-VEG-L-01",
+   "query": "Оцени изменение растительности в Екатеринбурге с 2020-06-01 по 2025-08-31",
+   "category": "valid",
+   "scenario": "vegetation_change",
+   "expected_scenario": "vegetation_change",
+   "territory": {
+    "requested": "Екатеринбург",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Екатеринбург",
+    "expected_kinds": [
+     "city"
+    ],
+    "reference_area_km2": 1147.0,
+    "plausible_area_km2": [
+     573.5,
+     1720.5
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2025-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "notes": "добавлен для распределения 24/4/2 (крупная территория)",
+   "kind": "e2e",
+   "source_id": "VEG-L-01",
+   "size_class": "large"
+  },
+  {
+   "id": "E-BLD-11",
+   "query": "Как изменилась застройка в районе Хамовники города Москвы с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Хамовники",
+    "object_type": "district",
+    "parent": "Москва",
+    "expected_name": "Хамовники",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.73,
+     "lon": 37.575
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-11",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-12",
+   "query": "Оцени появление новых зданий в Пресненском районе города Москвы с 2018-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Пресненский",
+    "object_type": "district",
+    "parent": "Москва",
+    "expected_name": "Пресненский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.755,
+     "lon": 37.57
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-12",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-13",
+   "query": "Покажи изменение застройки района Арбат города Москвы с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Арбат",
+    "object_type": "district",
+    "parent": "Москва",
+    "expected_name": "Арбат",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.75,
+     "lon": 37.59
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     0.5,
+     20.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": true,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-13",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-14",
+   "query": "Проанализируй застройку Приморского района города Санкт-Петербурга с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Приморский",
+    "object_type": "district",
+    "parent": "Санкт-Петербург",
+    "expected_name": "Приморский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 60.0,
+     "lon": 30.22
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     5.0,
+     200.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-14",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-15",
+   "query": "Оцени строительство в Московском районе города Казани с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Московский",
+    "object_type": "district",
+    "parent": "Казань",
+    "expected_name": "Московский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 55.82,
+     "lon": 49.05
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     80.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-15",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-16",
+   "query": "Как изменилась застройка Академического района города Екатеринбурга с 2019-06-01 по 2024-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Академический",
+    "object_type": "district",
+    "parent": "Екатеринбург",
+    "expected_name": "Академический",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 56.79,
+     "lon": 60.54
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     1.0,
+     60.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2024-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-16",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-17",
+   "query": "Покажи новые здания в Ленинском районе города Новосибирска с 2018-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Ленинский",
+    "object_type": "district",
+    "parent": "Новосибирск",
+    "expected_name": "Ленинский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 54.98,
+     "lon": 82.9
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     5.0,
+     150.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2018-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-17",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-18",
+   "query": "Оцени изменение застройки Советского района города Нижнего Новгорода с 2019-06-01 по 2023-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Советский",
+    "object_type": "district",
+    "parent": "Нижний Новгород",
+    "expected_name": "Советский",
+    "expected_kinds": [
+     "district",
+     "microdistrict"
+    ],
+    "centroid": {
+     "lat": 56.29,
+     "lon": 44.03
+    },
+    "reference_area_km2": null,
+    "plausible_area_km2": [
+     5.0,
+     150.0
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2019-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-18",
+   "size_class": "small"
+  },
+  {
+   "id": "E-BLD-05",
+   "query": "Проанализируй изменение застройки Краснодара с 2020-06-01 по 2025-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Краснодар",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Краснодар",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 45.0355,
+     "lon": 38.9753
+    },
+    "reference_area_km2": 339.0,
+    "plausible_area_km2": [
+     169.5,
+     508.5
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2025-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": {
+    "source": "GHSL GHS_BUILT_S R2023A, эпохи 2015/2020/2025 (3 arcsec ≈ 100 м)",
+    "url": "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/",
+    "validation": "built_up_new_vs_ghsl_increase",
+    "applicability": "partial",
+    "note": "Сравнивается класс «появилась застройка» с приростом доли застроенной поверхности между эпохами; NDBI — спектральный прокси, а не карта зданий."
+   },
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-05",
+   "size_class": "medium"
+  },
+  {
+   "id": "E-BLD-01",
+   "query": "Оцени изменение застройки в Москве с 2015-06-01 по 2020-08-31",
+   "category": "valid",
+   "scenario": "built_up_change",
+   "expected_scenario": "built_up_change",
+   "territory": {
+    "requested": "Москва",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Москва",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7558,
+     "lon": 37.6173
+    },
+    "reference_area_km2": 2561.0,
+    "plausible_area_km2": [
+     1280.5,
+     3841.5
+    ]
+   },
+   "period": {
+    "kind": "explicit",
+    "start": "2015-06-01",
+    "end": "2020-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": {
+    "source": "GHSL GHS_BUILT_S R2023A, эпохи 2015/2020/2025 (3 arcsec ≈ 100 м)",
+    "url": "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/",
+    "validation": "built_up_new_vs_ghsl_increase",
+    "applicability": "partial",
+    "note": "Сравнивается класс «появилась застройка» с приростом доли застроенной поверхности между эпохами; NDBI — спектральный прокси, а не карта зданий."
+   },
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "BLD-01",
+   "size_class": "large"
+  },
+  {
+   "id": "E-FLD-01",
+   "query": "Оцени зоны затопления в Тулуне на 29 июня 2019 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Тулун",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Тулун",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 54.5576,
+     "lon": 100.5757
+    },
+    "reference_area_km2": 134.0,
+    "plausible_area_km2": [
+     67.0,
+     201.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2019-06-29",
+    "end": "2019-06-29",
+    "event_date": "2019-06-29",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": {
+    "source": "JRC Global Surface Water 2021, occurrence (30 м, 1984–2021)",
+    "url": "https://global-surface-water.appspot.com/download",
+    "validation": "flood_permanent_water_vs_gsw_occurrence",
+    "applicability": "partial",
+    "note": "Проверяется только класс «постоянная вода» по occurrence ≥ 75%; временное затопление на дату события по GSW не восстанавливается."
+   },
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-01",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-07",
+   "query": "Определи затопленные территории в Якутске 20 мая 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Якутск",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Якутск",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 62.0355,
+     "lon": 129.6755
+    },
+    "reference_area_km2": 122.0,
+    "plausible_area_km2": [
+     61.0,
+     183.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2021-05-20",
+    "end": "2021-05-20",
+    "event_date": "2021-05-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-07",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-08",
+   "query": "Покажи зоны затопления в Керчи 18 июня 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Керчь",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Керчь",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 45.3531,
+     "lon": 36.4746
+    },
+    "reference_area_km2": 108.0,
+    "plausible_area_km2": [
+     54.0,
+     162.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2021-06-18",
+    "end": "2021-06-18",
+    "event_date": "2021-06-18",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-08",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-09",
+   "query": "Оцени последствия паводка в Сочи 5 июля 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Сочи",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Сочи",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 43.5855,
+     "lon": 39.7231
+    },
+    "reference_area_km2": 176.0,
+    "plausible_area_km2": [
+     88.0,
+     264.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2021-07-05",
+    "end": "2021-07-05",
+    "event_date": "2021-07-05",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-09",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-10",
+   "query": "Покажи зоны подтопления в Симферополе 18 июня 2021 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Симферополь",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Симферополь",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 44.9521,
+     "lon": 34.1024
+    },
+    "reference_area_km2": 107.0,
+    "plausible_area_km2": [
+     53.5,
+     160.5
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2021-06-18",
+    "end": "2021-06-18",
+    "event_date": "2021-06-18",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-10",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-20",
+   "query": "Покажи разлив реки в Сыктывкаре 15 мая 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Сыктывкар",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Сыктывкар",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 61.6688,
+     "lon": 50.8372
+    },
+    "reference_area_km2": 152.0,
+    "plausible_area_km2": [
+     76.0,
+     228.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2024-05-15",
+    "end": "2024-05-15",
+    "event_date": "2024-05-15",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-20",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-26",
+   "query": "Покажи затопление в Абакане 25 мая 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Абакан",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Абакан",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 53.7156,
+     "lon": 91.4292
+    },
+    "reference_area_km2": 112.0,
+    "plausible_area_km2": [
+     56.0,
+     168.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2024-05-25",
+    "end": "2024-05-25",
+    "event_date": "2024-05-25",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-26",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-30",
+   "query": "Проанализируй разлив реки в Мурманске 10 июня 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Мурманск",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Мурманск",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 68.9585,
+     "lon": 33.0827
+    },
+    "reference_area_km2": 154.0,
+    "plausible_area_km2": [
+     77.0,
+     231.0
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2024-06-10",
+    "end": "2024-06-10",
+    "event_date": "2024-06-10",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": true,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-30",
+   "size_class": "small"
+  },
+  {
+   "id": "E-FLD-03",
+   "query": "Определи зоны подтопления в Комсомольске-на-Амуре 20 августа 2019 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Комсомольск-на-Амуре",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Комсомольск-на-Амуре",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 50.5503,
+     "lon": 137.0079
+    },
+    "reference_area_km2": 325.0,
+    "plausible_area_km2": [
+     162.5,
+     487.5
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2019-08-20",
+    "end": "2019-08-20",
+    "event_date": "2019-08-20",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": {
+    "source": "JRC Global Surface Water 2021, occurrence (30 м, 1984–2021)",
+    "url": "https://global-surface-water.appspot.com/download",
+    "validation": "flood_permanent_water_vs_gsw_occurrence",
+    "applicability": "partial",
+    "note": "Проверяется только класс «постоянная вода» по occurrence ≥ 75%; временное затопление на дату события по GSW не восстанавливается."
+   },
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-03",
+   "size_class": "medium"
+  },
+  {
+   "id": "E-FLD-14",
+   "query": "Проанализируй паводок в Кургане 15 апреля 2024 года",
+   "category": "valid",
+   "scenario": "flood_extent",
+   "expected_scenario": "flood_extent",
+   "territory": {
+    "requested": "Курган",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Курган",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.4408,
+     "lon": 65.3411
+    },
+    "reference_area_km2": 393.0,
+    "plausible_area_km2": [
+     196.5,
+     589.5
+    ]
+   },
+   "period": {
+    "kind": "event",
+    "start": "2024-04-15",
+    "end": "2024-04-15",
+    "event_date": "2024-04-15",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "expected_behavior": "analyze",
+   "expected_no_change": false,
+   "reference": null,
+   "notes": "",
+   "kind": "e2e",
+   "source_id": "FLD-14",
+   "size_class": "medium"
+  },
+  {
+   "id": "X-INV-01",
+   "kind": "invalid",
+   "source_id": "INV-01",
+   "query": "Проанализируй изменение растительности в Абракадабрии с 2020-06-01 по 2023-08-31",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "reject_not_found",
+   "territory_reference": {},
+   "period_reference": {},
+   "interp_check": "resolve_not_found"
+  },
+  {
+   "id": "X-INV-02",
+   "kind": "invalid",
+   "source_id": "INV-02",
+   "query": "Покажи изменение растительности за последние 5 лет",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "clarify",
+   "territory_reference": {},
+   "period_reference": {},
+   "interp_check": "resolve_needs_territory"
+  },
+  {
+   "id": "X-INV-03",
+   "kind": "invalid",
+   "source_id": "INV-03",
+   "query": "Оцени качество воздуха в Москве за 2023 год",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "reject_unsupported",
+   "territory_reference": {
+    "requested": "Москва",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Москва",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7558,
+     "lon": 37.6173
+    },
+    "reference_area_km2": 2561.0,
+    "plausible_area_km2": [
+     1280.5,
+     3841.5
+    ]
+   },
+   "period_reference": {
+    "kind": "explicit",
+    "start": "2023-01-01",
+    "end": "2023-12-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "detect_uncertain"
+  },
+  {
+   "id": "X-INV-04",
+   "kind": "invalid",
+   "source_id": "INV-04",
+   "query": "Что изменилось в Казани с 2018 по 2024 год?",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "clarify",
+   "territory_reference": {
+    "requested": "Казань",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Казань",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7963,
+     "lon": 49.1088
+    },
+    "reference_area_km2": 425.0,
+    "plausible_area_km2": [
+     212.5,
+     637.5
+    ]
+   },
+   "period_reference": {
+    "kind": "explicit",
+    "start": "2018-01-01",
+    "end": "2024-12-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "detect_uncertain"
+  },
+  {
+   "id": "X-INV-05",
+   "kind": "invalid",
+   "source_id": "INV-05",
+   "query": "Оцени изменение растительности и застройки в Москве с 2020-06-01 по 2023-08-31",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "clarify",
+   "territory_reference": {
+    "requested": "Москва",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Москва",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7558,
+     "lon": 37.6173
+    },
+    "reference_area_km2": 2561.0,
+    "plausible_area_km2": [
+     1280.5,
+     3841.5
+    ]
+   },
+   "period_reference": {
+    "kind": "explicit",
+    "start": "2020-06-01",
+    "end": "2023-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "detect_ambiguous"
+  },
+  {
+   "id": "X-INV-06",
+   "kind": "invalid",
+   "source_id": "INV-06",
+   "query": "Оцени изменение застройки в Самаре с 2030-01-01 по 2031-08-31",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "reject_invalid_period",
+   "territory_reference": {
+    "requested": "Самара",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Самара",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 53.1959,
+     "lon": 50.1002
+    },
+    "reference_area_km2": 541.0,
+    "plausible_area_km2": [
+     270.5,
+     811.5
+    ]
+   },
+   "period_reference": {
+    "kind": "explicit",
+    "start": "2030-01-01",
+    "end": "2031-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "not_verifiable_here"
+  },
+  {
+   "id": "X-INV-07",
+   "kind": "invalid",
+   "source_id": "INV-07",
+   "query": "Покажи зоны затопления в Красноярском крае 5 июня 2024 года",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "reject_too_large",
+   "territory_reference": {
+    "requested": "Красноярский край",
+    "object_type": "region",
+    "parent": null,
+    "expected_name": "Красноярский край",
+    "expected_kinds": [
+     "region",
+     "state"
+    ],
+    "centroid": {
+     "lat": 59.0,
+     "lon": 93.0
+    },
+    "reference_area_km2": 2366797.0,
+    "plausible_area_km2": [
+     1000000.0,
+     3000000.0
+    ]
+   },
+   "period_reference": {
+    "kind": "event",
+    "start": "2024-06-05",
+    "end": "2024-06-05",
+    "event_date": "2024-06-05",
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "not_verifiable_here"
+  },
+  {
+   "id": "X-INV-08",
+   "kind": "invalid",
+   "source_id": "INV-08",
+   "query": "Сколько деревьев растет в Москве?",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "clarify",
+   "territory_reference": {
+    "requested": "Москва",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Москва",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 55.7558,
+     "lon": 37.6173
+    },
+    "reference_area_km2": 2561.0,
+    "plausible_area_km2": [
+     1280.5,
+     3841.5
+    ]
+   },
+   "period_reference": {},
+   "interp_check": "clarify"
+  },
+  {
+   "id": "X-INV-09",
+   "kind": "invalid",
+   "source_id": "INV-09",
+   "query": "Оцени изменение растительности в Сочи с 2010-06-01 по 2014-08-31",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "reject_no_data",
+   "territory_reference": {
+    "requested": "Сочи",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Сочи",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 43.5855,
+     "lon": 39.7231
+    },
+    "reference_area_km2": 176.0,
+    "plausible_area_km2": [
+     88.0,
+     264.0
+    ]
+   },
+   "period_reference": {
+    "kind": "explicit",
+    "start": "2010-06-01",
+    "end": "2014-08-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "not_verifiable_here"
+  },
+  {
+   "id": "X-INV-10",
+   "kind": "invalid",
+   "source_id": "INV-10",
+   "query": "Оцени риск землетрясения в Иркутске в 2024 году",
+   "category": "invalid",
+   "scenario": "invalid",
+   "expected_scenario": null,
+   "expected_behavior": "reject_unsupported",
+   "territory_reference": {
+    "requested": "Иркутск",
+    "object_type": "city",
+    "parent": null,
+    "expected_name": "Иркутск",
+    "expected_kinds": [
+     "city"
+    ],
+    "centroid": {
+     "lat": 52.287,
+     "lon": 104.305
+    },
+    "reference_area_km2": 277.0,
+    "plausible_area_km2": [
+     138.5,
+     415.5
+    ]
+   },
+   "period_reference": {
+    "kind": "explicit",
+    "start": "2024-01-01",
+    "end": "2024-12-31",
+    "event_date": null,
+    "cutoff": null,
+    "tolerance_days": 0
+   },
+   "interp_check": "detect_uncertain"
+  }
+ ]
+}

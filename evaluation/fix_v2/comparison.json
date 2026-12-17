@@ -1,0 +1,84 @@
+{
+  "run_date": "2026-12-18",
+  "methodology_fixes": [
+    "сравнение топонимов допускает падежные формы",
+    "относительный период пересчитывается от даты прогона",
+    "дата события сравнивается с датой события",
+    "отменённые/невыполненные учитываются отдельно"
+  ],
+  "baseline_same_methodology": {
+    "scenario": {
+      "ok": 59,
+      "n": 60
+    },
+    "territory_name": {
+      "ok": 38,
+      "n": 60
+    },
+    "territory_type": {
+      "ok": 33,
+      "n": 60
+    },
+    "territory_full": {
+      "ok": 31,
+      "n": 60
+    },
+    "period": {
+      "ok": 1,
+      "n": 60
+    },
+    "period_end_deviation_median_days": 1204.0
+  },
+  "fixed": {
+    "scenario": {
+      "ok": 59,
+      "n": 60
+    },
+    "territory_name": {
+      "ok": 34,
+      "n": 60
+    },
+    "territory_type": {
+      "ok": 31,
+      "n": 60
+    },
+    "territory_full": {
+      "ok": 31,
+      "n": 60
+    },
+    "period": {
+      "ok": 60,
+      "n": 60
+    },
+    "period_end_deviation_median_days": 0.0
+  },
+  "e2e_fixed": [
+    {
+      "case_id": "E-VEG-19",
+      "scenario": "vegetation_change",
+      "status": "завершён",
+      "coverage": 0.9999286204382883,
+      "wall_s": 84.7,
+      "resolve": "resolved",
+      "failure_stage": null
+    },
+    {
+      "case_id": "E-BLD-16",
+      "scenario": "built_up_change",
+      "status": "завершён",
+      "coverage": 0.99129,
+      "wall_s": 52.4,
+      "resolve": "resolved",
+      "failure_stage": null
+    },
+    {
+      "case_id": "E-FLD-20",
+      "scenario": "flood_extent",
+      "status": "завершён",
+      "coverage": 0.986425,
+      "wall_s": 56.4,
+      "resolve": "resolved",
+      "failure_stage": null
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+case_id,kind,stage,category,message
+E-VEG-12,e2e,отменён,run_failed,Отменено пользователем
+E-VEG-13,e2e,geocoding,analysis_error,Не удалось определить границы территории «Москве»
+E-VEG-21,e2e,unknown,data_quality,Общее валидное покрытие 74.6% ниже рабочего порога 80% — интерпретация изменений ограничена (порог не подтверждён измерением точности).; Сетка конца приведена к сетке начала: CRS сеток различается; Ра
+E-VEG-01,e2e,geocoding,analysis_error,Не удалось определить границы территории «Ханты-Мансийске»
+E-VEG-L-01,e2e,,deadline,
+E-BLD-13,e2e,geocoding,analysis_error,Не удалось определить границы территории «»
+E-BLD-15,e2e,coverage,data_quality,Общее валидное покрытие 45.9% ниже порога 50%: результат не интерпретируется.
+E-BLD-16,e2e,geocoding,analysis_error,Не удалось определить границы территории «»
+E-BLD-17,e2e,geocoding,analysis_error,Не удалось определить границы территории «Ленинском»
+E-BLD-18,e2e,geocoding,analysis_error,Не удалось определить границы территории «»
+E-BLD-05,e2e,coverage,data_quality,Общее валидное покрытие 42.1% ниже порога 50%: результат не интерпретируется.
+E-BLD-01,e2e,,deadline,
+E-FLD-01,e2e,geocoding,analysis_error,Не удалось определить границы территории «Тулуне»
+E-FLD-07,e2e,geocoding,analysis_error,Не удалось определить границы территории «Якутске»
+E-FLD-08,e2e,geocoding,analysis_error,Не удалось определить границы территории «Керчи»
+E-FLD-09,e2e,aoi_size,analysis_error,Территория слишком большая для анализа затопления (30 м): 0.86°×0.64°. Выберите участок.
+E-FLD-10,e2e,geocoding,analysis_error,Не удалось определить границы территории «Симферополе»
+E-FLD-20,e2e,geocoding,analysis_error,Не удалось определить границы территории «Сыктывкаре»
+E-FLD-26,e2e,geocoding,analysis_error,Не удалось определить границы территории «Абакане»
+E-FLD-30,e2e,geocoding,analysis_error,Не удалось определить границы территории «Мурманске»
+E-FLD-03,e2e,stac_search,data_quality,Нет доступных сцен Sentinel-2 в окне события (2019-08-15…2019-08-25). Затопление не оценивалось.
+E-FLD-14,e2e,,deadline,

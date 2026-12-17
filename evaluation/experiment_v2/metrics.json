@@ -1,0 +1,1514 @@
+{
+  "meta": {
+    "experiment": "v2: 60 интерпретация + 30 сквозных + 10 некорректных",
+    "commit": "a16b972f1a074174942f71d063b2e41387186ecb",
+    "branch": "001-geo-analysis-platform",
+    "cases_file": "test_cases_v2.json",
+    "interpretation_file": "interpretation_raw.jsonl",
+    "e2e_file": "e2e_raw.jsonl",
+    "coverage_thresholds": {
+      "vegetation_change": 0.8,
+      "built_up_change": 0.5,
+      "flood_extent": 0.5
+    },
+    "relative_period_tolerance_days": 45,
+    "notes": [
+      "forceRecompute=true для всех сквозных запусков",
+      "воркер запущен в 2 репликах, чтобы уложиться в лимит времени; тайминги worker_s от этого не зависят",
+      "интерпретация: detect (правила) + researcher_node (LLM+эвристики) + /territories/resolve (подвыборка и некорректные запросы)"
+    ],
+    "completion": {
+      "e2e_planned": 30,
+      "e2e_executed": 26,
+      "e2e_success": 8,
+      "e2e_failed": 18,
+      "e2e_not_run": 3,
+      "interpretation_planned": 60,
+      "interpretation_executed": 60,
+      "invalid_planned": 10,
+      "invalid_evaluated": 10
+    }
+  },
+  "interpretation": {
+    "scenario_accuracy": {
+      "value": 0.983333,
+      "numerator": 59,
+      "denominator": 60,
+      "applicable": true,
+      "note": ""
+    },
+    "scenario_by_type": {
+      "vegetation_change": {
+        "value": 1.0,
+        "numerator": 20,
+        "denominator": 20,
+        "applicable": true,
+        "note": ""
+      },
+      "built_up_change": {
+        "value": 1.0,
+        "numerator": 20,
+        "denominator": 20,
+        "applicable": true,
+        "note": ""
+      },
+      "flood_extent": {
+        "value": 0.95,
+        "numerator": 19,
+        "denominator": 20,
+        "applicable": true,
+        "note": ""
+      }
+    },
+    "territory_name_accuracy": {
+      "value": 0.466667,
+      "numerator": 28,
+      "denominator": 60,
+      "applicable": true,
+      "note": ""
+    },
+    "territory_type_accuracy": {
+      "value": 0.55,
+      "numerator": 33,
+      "denominator": 60,
+      "applicable": true,
+      "note": ""
+    },
+    "territory_full_accuracy": {
+      "value": 0.416667,
+      "numerator": 25,
+      "denominator": 60,
+      "applicable": true,
+      "note": ""
+    },
+    "period_accuracy": {
+      "value": 0.016667,
+      "numerator": 1,
+      "denominator": 60,
+      "applicable": true,
+      "note": ""
+    },
+    "period_by_type": {
+      "vegetation_change": {
+        "value": 0.05,
+        "numerator": 1,
+        "denominator": 20,
+        "applicable": true,
+        "note": ""
+      },
+      "built_up_change": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 20,
+        "applicable": true,
+        "note": ""
+      },
+      "flood_extent": {
+        "value": 0.0,
+        "numerator": 0,
+        "denominator": 20,
+        "applicable": true,
+        "note": ""
+      }
+    },
+    "geocode_resolved_accuracy": {
+      "value": 0.055556,
+      "numerator": 1,
+      "denominator": 18,
+      "applicable": true,
+      "note": "подвыборка /territories/resolve"
+    },
+    "llm_fallback_cases": 0
+  },
+  "invalid_requests": {
+    "handled_correctly": {
+      "value": 0.857143,
+      "numerator": 6,
+      "denominator": 7,
+      "applicable": true,
+      "note": "проверяемые на уровне интерпретации кейсы"
+    },
+    "per_case": [
+      {
+        "case_id": "X-INV-01",
+        "query": "Проанализируй изменение растительности в Абракадабрии с 2020-06-01 по 2023-08-31",
+        "expected_behavior": "reject_not_found",
+        "evaluated": true,
+        "check": "resolve_not_found",
+        "passed": true,
+        "detect_confidence": 1.0,
+        "detect_type": "vegetation_change",
+        "detect_ambiguous": false,
+        "resolve_status": "not_found"
+      },
+      {
+        "case_id": "X-INV-02",
+        "query": "Покажи изменение растительности за последние 5 лет",
+        "expected_behavior": "clarify",
+        "evaluated": true,
+        "check": "resolve_needs_territory",
+        "passed": true,
+        "detect_confidence": 1.0,
+        "detect_type": "vegetation_change",
+        "detect_ambiguous": false,
+        "resolve_status": "extraction_failed"
+      },
+      {
+        "case_id": "X-INV-03",
+        "query": "Оцени качество воздуха в Москве за 2023 год",
+        "expected_behavior": "reject_unsupported",
+        "evaluated": true,
+        "check": "detect_uncertain",
+        "passed": true,
+        "detect_confidence": 0.0,
+        "detect_type": "vegetation_change",
+        "detect_ambiguous": false,
+        "resolve_status": "not_found"
+      },
+      {
+        "case_id": "X-INV-04",
+        "query": "Что изменилось в Казани с 2018 по 2024 год?",
+        "expected_behavior": "clarify",
+        "evaluated": true,
+        "check": "detect_uncertain",
+        "passed": true,
+        "detect_confidence": 0.0,
+        "detect_type": "vegetation_change",
+        "detect_ambiguous": false,
+        "resolve_status": "resolved"
+      },
+      {
+        "case_id": "X-INV-05",
+        "query": "Оцени изменение растительности и застройки в Москве с 2020-06-01 по 2023-08-31",
+        "expected_behavior": "clarify",
+        "evaluated": true,
+        "check": "detect_ambiguous",
+        "passed": true,
+        "detect_confidence": 0.5,
+        "detect_type": "built_up_change",
+        "detect_ambiguous": true,
+        "resolve_status": "not_found"
+      },
+      {
+        "case_id": "X-INV-06",
+        "query": "Оцени изменение застройки в Самаре с 2030-01-01 по 2031-08-31",
+        "expected_behavior": "reject_invalid_period",
+        "evaluated": false
+      },
+      {
+        "case_id": "X-INV-07",
+        "query": "Покажи зоны затопления в Красноярском крае 5 июня 2024 года",
+        "expected_behavior": "reject_too_large",
+        "evaluated": false
+      },
+      {
+        "case_id": "X-INV-08",
+        "query": "Сколько деревьев растет в Москве?",
+        "expected_behavior": "clarify",
+        "evaluated": true,
+        "check": "clarify",
+        "passed": false,
+        "detect_confidence": 1.0,
+        "detect_type": "vegetation_change",
+        "detect_ambiguous": false,
+        "resolve_status": "not_found"
+      },
+      {
+        "case_id": "X-INV-09",
+        "query": "Оцени изменение растительности в Сочи с 2010-06-01 по 2014-08-31",
+        "expected_behavior": "reject_no_data",
+        "evaluated": false
+      },
+      {
+        "case_id": "X-INV-10",
+        "query": "Оцени риск землетрясения в Иркутске в 2024 году",
+        "expected_behavior": "reject_unsupported",
+        "evaluated": true,
+        "check": "detect_uncertain",
+        "passed": true,
+        "detect_confidence": 0.0,
+        "detect_type": "vegetation_change",
+        "detect_ambiguous": false,
+        "resolve_status": "not_found"
+      }
+    ]
+  },
+  "e2e": {
+    "technical_success": {
+      "value": 0.307692,
+      "numerator": 8,
+      "denominator": 26,
+      "applicable": true,
+      "note": ""
+    },
+    "valid_coverage": {
+      "value": 1.0,
+      "numerator": 8,
+      "denominator": 8,
+      "applicable": true,
+      "note": ""
+    },
+    "period_requested_ok": {
+      "value": 0.384615,
+      "numerator": 10,
+      "denominator": 26,
+      "applicable": true,
+      "note": ""
+    },
+    "report_consistency": {
+      "value": 1.0,
+      "numerator": 8,
+      "denominator": 8,
+      "applicable": true,
+      "note": ""
+    },
+    "date_deviation": {
+      "count": 16,
+      "mean_days": 152.6,
+      "median_days": 38.5,
+      "max_days": 1023.0,
+      "within_90_share": 0.875
+    },
+    "timing_wall": {
+      "count": 26,
+      "mean_s": 136.55,
+      "median_s": 83.39,
+      "p95_s": 230.344,
+      "max_s": 1121.41
+    },
+    "timing_worker": {
+      "count": 26,
+      "mean_s": 62.38,
+      "median_s": 41.57,
+      "p95_s": 119.325,
+      "max_s": 189.44
+    },
+    "by_size": {
+      "small": {
+        "success": {
+          "value": 0.347826,
+          "numerator": 8,
+          "denominator": 23,
+          "applicable": true,
+          "note": ""
+        },
+        "timing_wall": {
+          "count": 23,
+          "mean_s": 141.19,
+          "median_s": 73.73,
+          "p95_s": 230.344,
+          "max_s": 1121.41
+        }
+      },
+      "medium": {
+        "success": {
+          "value": 0.0,
+          "numerator": 0,
+          "denominator": 3,
+          "applicable": true,
+          "note": ""
+        },
+        "timing_wall": {
+          "count": 3,
+          "mean_s": 100.94,
+          "median_s": 129.01,
+          "p95_s": 129.062,
+          "max_s": 129.06
+        }
+      },
+      "large": {
+        "success": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0,
+          "applicable": false,
+          "note": "N/A: нет применимых случаев"
+        },
+        "timing_wall": {
+          "count": 0,
+          "mean_s": null,
+          "median_s": null,
+          "p95_s": null,
+          "max_s": null
+        }
+      }
+    },
+    "by_scenario": {
+      "vegetation_change": {
+        "success": {
+          "value": 0.625,
+          "numerator": 5,
+          "denominator": 8,
+          "applicable": true,
+          "note": ""
+        },
+        "coverage": {
+          "value": 1.0,
+          "numerator": 5,
+          "denominator": 5,
+          "applicable": true,
+          "note": ""
+        },
+        "timing_wall": {
+          "count": 8,
+          "mean_s": 247.2,
+          "median_s": 134.05,
+          "p95_s": 1121.413,
+          "max_s": 1121.41
+        }
+      },
+      "built_up_change": {
+        "success": {
+          "value": 0.333333,
+          "numerator": 3,
+          "denominator": 9,
+          "applicable": true,
+          "note": ""
+        },
+        "coverage": {
+          "value": 1.0,
+          "numerator": 3,
+          "denominator": 3,
+          "applicable": true,
+          "note": ""
+        },
+        "timing_wall": {
+          "count": 9,
+          "mean_s": 118.8,
+          "median_s": 93.05,
+          "p95_s": 230.344,
+          "max_s": 230.34
+        }
+      },
+      "flood_extent": {
+        "success": {
+          "value": 0.0,
+          "numerator": 0,
+          "denominator": 9,
+          "applicable": true,
+          "note": ""
+        },
+        "coverage": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0,
+          "applicable": false,
+          "note": "N/A: нет применимых случаев"
+        },
+        "timing_wall": {
+          "count": 9,
+          "mean_s": 55.94,
+          "median_s": 48.75,
+          "p95_s": 129.013,
+          "max_s": 129.01
+        }
+      }
+    },
+    "per_case": [
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": 0.9280118653009626,
+        "coverage_ok": true,
+        "imagery_reasons": [],
+        "period_ok": false,
+        "period_actual": {
+          "start": "2021-12-18",
+          "end": "2026-12-17"
+        },
+        "deviation": {
+          "start_days": 1023,
+          "end_days": 941
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 93.922,
+        "worker_s": 88.99,
+        "queue_s": 2.648,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "2007aef7-bdb0-4264-8a6a-471381c5cff4",
+        "case_id": "E-VEG-09",
+        "query": "Как изменилась растительность в районе Хамовники города Москвы с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": false,
+        "status": "отменён",
+        "success": false,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": null,
+        "coverage_ok": null,
+        "imagery_reasons": null,
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 1083.301,
+        "worker_s": 1078.003,
+        "queue_s": 1.488,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "Отменено пользователем",
+        "run_id": "102286d9-9019-408f-b28b-d084c33d2f72",
+        "case_id": "E-VEG-12",
+        "query": "Как изменились зеленые насаждения Тверского района города Москвы с 2021-06-01 по 2024-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 1121.413,
+        "worker_s": 38.234,
+        "queue_s": 1079.116,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Москве»",
+        "status_reason": "Не удалось определить границы территории «Москве»",
+        "run_id": "0b61a3ca-a5e1-49ef-afb8-8c2eb41b5dff",
+        "case_id": "E-VEG-13",
+        "query": "Оцени изменение растительности в парке Сокольники в Москве с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": 0.9659037690549502,
+        "coverage_ok": true,
+        "imagery_reasons": [],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2019-06-01",
+          "end": "2023-08-31"
+        },
+        "deviation": {
+          "start_days": 2,
+          "end_days": 0
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 142.299,
+        "worker_s": 114.772,
+        "queue_s": 25.255,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "0350e4cc-c699-46e0-ade7-bbda69c5bb52",
+        "case_id": "E-VEG-15",
+        "query": "Покажи изменение растительности в Выборгском районе города Санкт-Петербурга с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": 1.0,
+        "coverage_ok": true,
+        "imagery_reasons": [],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2020-06-01",
+          "end": "2024-08-31"
+        },
+        "deviation": {
+          "start_days": 46,
+          "end_days": 6
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 154.22,
+        "worker_s": 69.906,
+        "queue_s": 81.278,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "e7385aea-81dc-436b-bb8e-fb4781f7c7fb",
+        "case_id": "E-VEG-16",
+        "query": "Оцени зеленую зону Центрального района города Санкт-Петербурга с 2020-06-01 по 2024-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": 1.0,
+        "coverage_ok": true,
+        "imagery_reasons": [],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2019-06-01",
+          "end": "2023-08-31"
+        },
+        "deviation": {
+          "start_days": 8,
+          "end_days": 19
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 101.191,
+        "worker_s": 66.949,
+        "queue_s": 34.029,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "9c1384f0-fba7-4317-8b0b-b82a5f85f103",
+        "case_id": "E-VEG-18",
+        "query": "Как изменилась растительность в Вахитовском районе города Казани с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": 0.9999286204382883,
+        "coverage_ok": true,
+        "imagery_reasons": [],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2020-06-01",
+          "end": "2024-08-31"
+        },
+        "deviation": {
+          "start_days": 37,
+          "end_days": 55
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 125.801,
+        "worker_s": 88.622,
+        "queue_s": 34.704,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "443b1ff5-c43f-4e6b-8b00-3079a6426402",
+        "case_id": "E-VEG-19",
+        "query": "Оцени зеленые насаждения Кировского района города Казани с 2020-06-01 по 2024-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "vegetation_change",
+        "coverage_shared": 0.7461343820377567,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие 74.61% < 80%"
+        ],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2019-06-01",
+          "end": "2024-08-31"
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 193.987,
+        "worker_s": 117.123,
+        "queue_s": 74.944,
+        "failure_stage": "unknown",
+        "failure_category": "data_quality",
+        "failure_message": "Общее валидное покрытие 74.6% ниже рабочего порога 80% — интерпретация изменений ограничена (порог не подтверждён измерением точности).; Сетка конца приведена к сетке начала: CRS сеток различается; Размер сеток различается; Начало сеток смещено.; Вне границы запрошенной территории изменения не оцени",
+        "status_reason": "Общее валидное покрытие 74.6% ниже рабочего порога 80% — интерпретация изменений ограничена (порог не подтверждён измерением точности).; Сетка конца приведена к сетке начала: CRS сеток различается; Размер сеток различается; Начало сеток смещено.; Вне границы запрошенной территории изменения не оцени",
+        "run_id": "62292ce3-885b-457b-a13b-67edc2d1bb7d",
+        "case_id": "E-VEG-21",
+        "query": "Проанализируй зеленую зону Верх-Исетского района города Екатеринбурга с 2019-06-01 по 2024-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "medium",
+        "scenario": "vegetation_change",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 44.754,
+        "worker_s": 38.001,
+        "queue_s": 5.721,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Ханты-Мансийске»",
+        "status_reason": "Не удалось определить границы территории «Ханты-Мансийске»",
+        "run_id": "e411c1ba-f329-431b-9a80-20b6f7cbaa18",
+        "case_id": "E-VEG-01",
+        "query": "Оцени изменение растительности в Ханты-Мансийске с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": false,
+        "not_run": true,
+        "case_id": "E-VEG-L-01",
+        "query": "Оцени изменение растительности в Екатеринбурге с 2020-06-01 по 2025-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": 1.0,
+        "coverage_ok": true,
+        "imagery_reasons": [
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2019-06-01",
+          "end": "2023-08-31"
+        },
+        "deviation": {
+          "start_days": 80,
+          "end_days": 28
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 141.649,
+        "worker_s": 55.203,
+        "queue_s": 84.772,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "e2e4f5f8-3b06-44ba-b221-f2569237e36a",
+        "case_id": "E-BLD-11",
+        "query": "Как изменилась застройка в районе Хамовники города Москвы с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": 1.0,
+        "coverage_ok": true,
+        "imagery_reasons": [
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2018-06-01",
+          "end": "2024-08-31"
+        },
+        "deviation": {
+          "start_days": 85,
+          "end_days": 17
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 93.048,
+        "worker_s": 64.581,
+        "queue_s": 28.33,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "21485dbb-42e1-4c89-95a5-ce8048fd26ab",
+        "case_id": "E-BLD-12",
+        "query": "Оцени появление новых зданий в Пресненском районе города Москвы с 2018-06-01 по 2024-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 72.834,
+        "worker_s": 37.352,
+        "queue_s": 33.164,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «»",
+        "status_reason": "Не удалось определить границы территории «»",
+        "run_id": "d0fc1fc6-fe81-4899-99b9-5711b36d8a7d",
+        "case_id": "E-BLD-13",
+        "query": "Покажи изменение застройки района Арбат города Москвы с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "завершён",
+        "success": true,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": 0.999994,
+        "coverage_ok": true,
+        "imagery_reasons": [
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2019-06-01",
+          "end": "2023-08-31"
+        },
+        "deviation": {
+          "start_days": 55,
+          "end_days": 40
+        },
+        "report_consistent": true,
+        "report_mismatches": [],
+        "wall_s": 222.581,
+        "worker_s": 189.439,
+        "queue_s": 29.039,
+        "failure_stage": null,
+        "failure_category": null,
+        "failure_message": "",
+        "status_reason": "",
+        "run_id": "d061b4bd-802c-448d-9531-47de9820ae6f",
+        "case_id": "E-BLD-14",
+        "query": "Проанализируй застройку Приморского района города Санкт-Петербурга с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": 0.458795,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие 45.88% < 50%",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": "2021-12-18",
+          "end": "2026-12-17"
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 230.344,
+        "worker_s": 64.773,
+        "queue_s": 161.728,
+        "failure_stage": "coverage",
+        "failure_category": "data_quality",
+        "failure_message": "Общее валидное покрытие 45.9% ниже порога 50%: результат не интерпретируется.",
+        "status_reason": "Класс — спектральный прокси застроенных/непроницаемых поверхностей (NDBI, 20 м), а не распознавание отдельных зданий.; Открытый грунт, стройплощадки и часть покрытий спектрально близки к застройке и могут попадать в класс.; Пиксели с NDVI ≥ 0.30 не относятся к застройке даже при высоком NDBI.; Вне о",
+        "run_id": "362424c7-7e74-4397-838f-40002223c04c",
+        "case_id": "E-BLD-15",
+        "query": "Оцени строительство в Московском районе города Казани с 2018-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 73.73,
+        "worker_s": 41.87,
+        "queue_s": 31.374,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «»",
+        "status_reason": "Не удалось определить границы территории «»",
+        "run_id": "d37f05ee-c037-473f-91c1-c6324938f761",
+        "case_id": "E-BLD-16",
+        "query": "Как изменилась застройка Академического района города Екатеринбурга с 2019-06-01 по 2024-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 52.956,
+        "worker_s": 43.809,
+        "queue_s": 6.395,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Ленинском»",
+        "status_reason": "Не удалось определить границы территории «Ленинском»",
+        "run_id": "c74d0205-4eb9-4654-b0a1-5b8c17f03575",
+        "case_id": "E-BLD-17",
+        "query": "Покажи новые здания в Ленинском районе города Новосибирска с 2018-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "built_up_change",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 52.959,
+        "worker_s": 37.621,
+        "queue_s": 14.297,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «»",
+        "status_reason": "Не удалось определить границы территории «»",
+        "run_id": "13253fad-884b-4848-9d28-4403de71fa11",
+        "case_id": "E-BLD-18",
+        "query": "Оцени изменение застройки Советского района города Нижнего Новгорода с 2019-06-01 по 2023-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "medium",
+        "scenario": "built_up_change",
+        "coverage_shared": 0.421037,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие 42.10% < 50%",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2020-06-01",
+          "end": "2025-08-31"
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 129.062,
+        "worker_s": 119.325,
+        "queue_s": 8.816,
+        "failure_stage": "coverage",
+        "failure_category": "data_quality",
+        "failure_message": "Общее валидное покрытие 42.1% ниже порога 50%: результат не интерпретируется.",
+        "status_reason": "Класс — спектральный прокси застроенных/непроницаемых поверхностей (NDBI, 20 м), а не распознавание отдельных зданий.; Открытый грунт, стройплощадки и часть покрытий спектрально близки к застройке и могут попадать в класс.; Пиксели с NDVI ≥ 0.30 не относятся к застройке даже при высоком NDBI.; Вне о",
+        "run_id": "0eae49d5-1898-4d85-a4c1-6a07b64bfbf6",
+        "case_id": "E-BLD-05",
+        "query": "Проанализируй изменение застройки Краснодара с 2020-06-01 по 2025-08-31"
+      },
+      {
+        "executed": false,
+        "not_run": true,
+        "case_id": "E-BLD-01",
+        "query": "Оцени изменение застройки в Москве с 2015-06-01 по 2020-08-31"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 48.827,
+        "worker_s": 41.272,
+        "queue_s": 5.071,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Тулуне»",
+        "status_reason": "Не удалось определить границы территории «Тулуне»",
+        "run_id": "e36d6601-215a-4c32-9125-83e37957f2b8",
+        "case_id": "E-FLD-01",
+        "query": "Оцени зоны затопления в Тулуне на 29 июня 2019 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 48.753,
+        "worker_s": 38.807,
+        "queue_s": 7.8,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Якутске»",
+        "status_reason": "Не удалось определить границы территории «Якутске»",
+        "run_id": "41b6d6b8-ea42-44b0-8365-e33631ab98b2",
+        "case_id": "E-FLD-07",
+        "query": "Определи затопленные территории в Якутске 20 мая 2021 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 44.76,
+        "worker_s": 38.942,
+        "queue_s": 3.723,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Керчи»",
+        "status_reason": "Не удалось определить границы территории «Керчи»",
+        "run_id": "f6e00cdc-919f-4f5a-8dd5-00a4a516a8ee",
+        "case_id": "E-FLD-08",
+        "query": "Покажи зоны затопления в Керчи 18 июня 2021 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 48.882,
+        "worker_s": 37.355,
+        "queue_s": 7.742,
+        "failure_stage": "aoi_size",
+        "failure_category": "analysis_error",
+        "failure_message": "Территория слишком большая для анализа затопления (30 м): 0.86°×0.64°. Выберите участок.",
+        "status_reason": "Территория слишком большая для анализа затопления (30 м): 0.86°×0.64°. Выберите участок.",
+        "run_id": "fb02d347-325e-4ce3-ac1b-a50174a94624",
+        "case_id": "E-FLD-09",
+        "query": "Оцени последствия паводка в Сочи 5 июля 2021 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 44.858,
+        "worker_s": 38.701,
+        "queue_s": 5.685,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Симферополе»",
+        "status_reason": "Не удалось определить границы территории «Симферополе»",
+        "run_id": "c2e226fd-a71b-4888-a5c6-b26badee05e6",
+        "case_id": "E-FLD-10",
+        "query": "Покажи зоны подтопления в Симферополе 18 июня 2021 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 44.956,
+        "worker_s": 38.121,
+        "queue_s": 5.047,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Сыктывкаре»",
+        "status_reason": "Не удалось определить границы территории «Сыктывкаре»",
+        "run_id": "e38b6bad-70f5-4125-82fe-40d96802c479",
+        "case_id": "E-FLD-20",
+        "query": "Покажи разлив реки в Сыктывкаре 15 мая 2024 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 48.755,
+        "worker_s": 38.079,
+        "queue_s": 7.891,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Абакане»",
+        "status_reason": "Не удалось определить границы территории «Абакане»",
+        "run_id": "f950fad2-52a6-45ae-8211-2140aff82cbf",
+        "case_id": "E-FLD-26",
+        "query": "Покажи затопление в Абакане 25 мая 2024 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "small",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": false,
+        "period_actual": {
+          "start": null,
+          "end": null
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 44.639,
+        "worker_s": 37.974,
+        "queue_s": 6.479,
+        "failure_stage": "geocoding",
+        "failure_category": "analysis_error",
+        "failure_message": "Не удалось определить границы территории «Мурманске»",
+        "status_reason": "Не удалось определить границы территории «Мурманске»",
+        "run_id": "ec0b0c00-c7a7-415a-ac31-a46238fd59a7",
+        "case_id": "E-FLD-30",
+        "query": "Проанализируй разлив реки в Мурманске 10 июня 2024 года"
+      },
+      {
+        "executed": true,
+        "status": "не прошёл проверку",
+        "success": false,
+        "size_class": "medium",
+        "scenario": "flood_extent",
+        "coverage_shared": null,
+        "coverage_ok": false,
+        "imagery_reasons": [
+          "покрытие не рассчитано",
+          "нет фактических дат обеих дат/периодов",
+          "сезоны не сопоставимы или база под снегом"
+        ],
+        "period_ok": true,
+        "period_actual": {
+          "start": "2019-08-20",
+          "end": "2019-08-20"
+        },
+        "deviation": {
+          "start_days": null,
+          "end_days": null
+        },
+        "report_consistent": null,
+        "report_mismatches": null,
+        "wall_s": 129.013,
+        "worker_s": 36.146,
+        "queue_s": 91.175,
+        "failure_stage": "stac_search",
+        "failure_category": "data_quality",
+        "failure_message": "Нет доступных сцен Sentinel-2 в окне события (2019-08-15…2019-08-25). Затопление не оценивалось.",
+        "status_reason": "Нет доступных сцен Sentinel-2 в окне события (2019-08-15…2019-08-25). Затопление не оценивалось.",
+        "run_id": "33685043-b9fd-4f3a-9345-27e8808a0bd0",
+        "case_id": "E-FLD-03",
+        "query": "Определи зоны подтопления в Комсомольске-на-Амуре 20 августа 2019 года"
+      },
+      {
+        "executed": false,
+        "not_run": true,
+        "case_id": "E-FLD-14",
+        "query": "Проанализируй паводок в Кургане 15 апреля 2024 года"
+      }
+    ]
+  },
+  "errors": {
+    "by_category": {
+      "run_failed": 1,
+      "analysis_error": 14,
+      "data_quality": 4,
+      "deadline": 3
+    },
+    "rows": [
+      {
+        "case_id": "E-VEG-12",
+        "kind": "e2e",
+        "stage": "отменён",
+        "category": "run_failed",
+        "message": "Отменено пользователем"
+      },
+      {
+        "case_id": "E-VEG-13",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Москве»"
+      },
+      {
+        "case_id": "E-VEG-21",
+        "kind": "e2e",
+        "stage": "unknown",
+        "category": "data_quality",
+        "message": "Общее валидное покрытие 74.6% ниже рабочего порога 80% — интерпретация изменений ограничена (порог не подтверждён измерением точности).; Сетка конца приведена к сетке начала: CRS сеток различается; Ра"
+      },
+      {
+        "case_id": "E-VEG-01",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Ханты-Мансийске»"
+      },
+      {
+        "case_id": "E-VEG-L-01",
+        "kind": "e2e",
+        "stage": null,
+        "category": "deadline",
+        "message": ""
+      },
+      {
+        "case_id": "E-BLD-13",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «»"
+      },
+      {
+        "case_id": "E-BLD-15",
+        "kind": "e2e",
+        "stage": "coverage",
+        "category": "data_quality",
+        "message": "Общее валидное покрытие 45.9% ниже порога 50%: результат не интерпретируется."
+      },
+      {
+        "case_id": "E-BLD-16",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «»"
+      },
+      {
+        "case_id": "E-BLD-17",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Ленинском»"
+      },
+      {
+        "case_id": "E-BLD-18",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «»"
+      },
+      {
+        "case_id": "E-BLD-05",
+        "kind": "e2e",
+        "stage": "coverage",
+        "category": "data_quality",
+        "message": "Общее валидное покрытие 42.1% ниже порога 50%: результат не интерпретируется."
+      },
+      {
+        "case_id": "E-BLD-01",
+        "kind": "e2e",
+        "stage": null,
+        "category": "deadline",
+        "message": ""
+      },
+      {
+        "case_id": "E-FLD-01",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Тулуне»"
+      },
+      {
+        "case_id": "E-FLD-07",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Якутске»"
+      },
+      {
+        "case_id": "E-FLD-08",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Керчи»"
+      },
+      {
+        "case_id": "E-FLD-09",
+        "kind": "e2e",
+        "stage": "aoi_size",
+        "category": "analysis_error",
+        "message": "Территория слишком большая для анализа затопления (30 м): 0.86°×0.64°. Выберите участок."
+      },
+      {
+        "case_id": "E-FLD-10",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Симферополе»"
+      },
+      {
+        "case_id": "E-FLD-20",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Сыктывкаре»"
+      },
+      {
+        "case_id": "E-FLD-26",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Абакане»"
+      },
+      {
+        "case_id": "E-FLD-30",
+        "kind": "e2e",
+        "stage": "geocoding",
+        "category": "analysis_error",
+        "message": "Не удалось определить границы территории «Мурманске»"
+      },
+      {
+        "case_id": "E-FLD-03",
+        "kind": "e2e",
+        "stage": "stac_search",
+        "category": "data_quality",
+        "message": "Нет доступных сцен Sentinel-2 в окне события (2019-08-15…2019-08-25). Затопление не оценивалось."
+      },
+      {
+        "case_id": "E-FLD-14",
+        "kind": "e2e",
+        "stage": null,
+        "category": "deadline",
+        "message": ""
+      }
+    ]
+  },
+  "completion": {
+    "e2e_planned": 30,
+    "e2e_executed": 26,
+    "e2e_success": 8,
+    "e2e_failed": 18,
+    "e2e_not_run": 3,
+    "interpretation_planned": 60,
+    "interpretation_executed": 60,
+    "invalid_planned": 10,
+    "invalid_evaluated": 10
+  }
+}

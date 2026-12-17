@@ -270,3 +270,12 @@ Run `304792a6-1e60-438f-8f0d-911d0b6cdedd`, `forceRecompute=true`:
 
 
 
+
+## Эксперимент на 100 запросах (17.12.2026, выполнено)
+
+Результаты: `evaluation/experiment_v2/report.md` (метрики, ошибки, ограничения),
+`metrics.json`, `results.csv`, `errors.csv`, `charts/*.png`.
+Версия: a16b972. Интерпретация: 60/60 кейсов; сквозные: 26 из 30
+(2 крупные не запущены из-за лимита 90 минут, 2 отменены).
+Повтор: `evaluation/experiment_v2/README.md`.
+
