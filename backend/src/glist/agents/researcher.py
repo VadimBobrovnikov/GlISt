@@ -19,6 +19,7 @@ from glist.config import get_settings
 from glist.llm import get_llm_provider
 from glist.llm.provider import LLMProvider
 from glist.tools.geocode import normalize_name, normalize_object_type
+from glist.tools.period import parse_period
 from glist.trace.run_trace import get_run_trace
 
 logger = logging.getLogger("glist.agents.researcher")
@@ -189,8 +190,25 @@ def _territory_from_text(query_text: str) -> dict[str, Any]:
 
 
 def _heuristic_params(query_text: str) -> dict[str, Any]:
-    """Резервное извлечение параметров, если LLM вернул невалидный JSON."""
+    """Резервное извлечение параметров, если LLM вернул невалидный JSON.
+
+    Период разбирается детерминированно (``glist.tools.period``): явные даты,
+    даты событий, годы и относительные периоды («за N лет»).
+    """
     now = datetime.now(UTC)
+    parsed_period = parse_period(query_text, today=now.date())
+    territory = _territory_from_text(query_text)
+    if parsed_period.get("start") and parsed_period.get("end"):
+        return {
+            "territories": [territory],
+            "period": {
+                "start": parsed_period["start"],
+                "end": parsed_period["end"],
+            },
+            "analysis_type": "vegetation_change",
+            "period_kind": parsed_period.get("kind"),
+            "event_date": parsed_period.get("event_date"),
+        }
     range_match = _YEAR_RANGE.search(query_text) or _YEAR_RANGE_FROM_TO.search(
         query_text
     )
@@ -202,7 +220,6 @@ def _heuristic_params(query_text: str) -> dict[str, Any]:
         last_year = min(last_year, now.year)
         start_date = date(first_year, 1, 1)
         end_date = min(now.date(), date(last_year, 12, 31))
-        territory = _territory_from_text(query_text)
         return {
             "territories": [territory],
             "period": {
@@ -220,7 +237,6 @@ def _heuristic_params(query_text: str) -> dict[str, Any]:
         years = 5
     years = max(1, min(years, 30))
     start = (now - timedelta(days=365 * years)).date().isoformat()
-    territory = _territory_from_text(query_text)
     return {
         "territories": [territory],
         "period": {"start": start, "end": now.date().isoformat()},
@@ -468,14 +484,13 @@ async def researcher_node(
     end_raw = period.get("end") if isinstance(period, dict) else None
     start_date = _iso_date(start_raw)
     end_date = _iso_date(end_raw)
-    relative_period = (
-        _LAST_YEAR.search(query_text) is not None
-        or _YEARS.search(query_text) is not None
-    )
-    if relative_period:
-        # «За последний год / за N лет» считается от текущей даты, а не по
-        # произвольным датам, которые может вернуть LLM.
+    heuristic_kind = str(heuristic.get("period_kind") or "")
+    if heuristic_kind in ("explicit", "event", "relative"):
+        # Явно указанные даты и относительные периоды разбираются
+        # детерминированно: LLM не должен «сдвигать» объективно заданный период.
         context.setdefault("period", {}).update(heuristic["period"])
+        if heuristic.get("event_date"):
+            context["event_date"] = heuristic["event_date"]
     elif start_date is not None and end_date is not None and start_date < end_date:
         context.setdefault("period", {})["start"] = start_date.isoformat()
         context.setdefault("period", {})["end"] = end_date.isoformat()

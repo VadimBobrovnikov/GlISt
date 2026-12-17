@@ -70,6 +70,12 @@ _GRID_TOLERANCE_PIXELS = 1e-6
 _BAND_READ_CONCURRENCY = 4
 _COMPOSITE_TIMEOUT_SECONDS = 900.0
 ANALYSIS_CHUNK_SPAN_DEG = 0.3
+# Защита от «бесконечного» анализа: участки и общий бюджет времени. Если
+# территория не разрешилась и AOI оказалась огромной, запуск завершается
+# терминальной ошибкой, а не висит часами в статусе «в обработке».
+MAX_ANALYSIS_CHUNKS = 40
+ANALYSIS_BUDGET_SECONDS = 900.0
+
 _CHANGE_CLASSES = ("retained", "lost", "new")
 _SEASON_BY_MONTH = {
     12: "зима",
@@ -382,6 +388,15 @@ async def _resolve_territory_aoi(
     if values is not None and geometry is not None:
         # Пользователь уже подтвердил территорию: используем ровно эту
         # геометрию, без повторного геокодинга и обрезки.
+        west, south, east, north = values
+        if east - west > MAX_BBOX_SPAN_DEG or north - south > MAX_BBOX_SPAN_DEG:
+            return failure(
+                f"Территория «{name}» превышает лимит анализа "
+                f"({east - west:.2f}°×{north - south:.2f}° при максимуме "
+                f"{MAX_BBOX_SPAN_DEG:.2f}°). Выберите участок.",
+                "aoi_size",
+                "aoi_too_large",
+            )
         return {
             "bbox": values,
             "geometry": geometry,
@@ -478,6 +493,18 @@ async def _resolve_territory_aoi(
         values = _bbox_from_payload(geocoded) or values
         source = "geocoding+polygon"
     else:
+        if (
+            str(territory.get("type") or "") == "district"
+            and geocoded is not None
+            and str(geocoded.get("kind") or "") == "city"
+        ):
+            # Район нельзя молча подменять целым городом: это меняет AOI
+            # на порядок и делает результат не тем, что просил пользователь.
+            return failure(
+                f"Вместо района «{name}» найден город. Уточните район.",
+                "territory_selection",
+                "district_replaced_by_city",
+            )
         if geometry is None and geocoded is not None:
             candidate = geocoded.get("geometry")
             if isinstance(candidate, dict) and candidate.get("type") in (
@@ -495,8 +522,8 @@ async def _resolve_territory_aoi(
     west, south, east, north = values
     if east - west > MAX_BBOX_SPAN_DEG or north - south > MAX_BBOX_SPAN_DEG:
         return {
-            "bbox": values,
-            "geometry": geometry,
+            "bbox": None,
+            "geometry": None,
             "error": (
                 f"Территория «{name}» превышает лимит анализа "
                 f"({east - west:.2f}°×{north - south:.2f}° при максимуме "
@@ -1254,8 +1281,29 @@ async def _analyst_node_impl(state: dict[str, Any]) -> dict[str, Any]:
     rejected_by_key: dict[str, dict[str, Any]] = {}
     failed_chunks: list[list[float]] = []
     chunk_bboxes = _chunk_bboxes(bbox, ANALYSIS_CHUNK_SPAN_DEG)
+    if len(chunk_bboxes) > MAX_ANALYSIS_CHUNKS:
+        return _fail(
+            context,
+            (
+                f"Территория разбивается на {len(chunk_bboxes)} участков "
+                f"(лимит {MAX_ANALYSIS_CHUNKS}). Уточните район или выберите участок."
+            ),
+            {
+                "requestedTerritory": aoi.get("requestedTerritory"),
+                "totalChunks": len(chunk_bboxes),
+                "bbox": bbox,
+            },
+            {"bbox": bbox, "requestedTerritory": aoi.get("requestedTerritory")},
+            stage="aoi_size",
+        )
+    analysis_started = time.monotonic()
     for chunk_index, chunk_bbox in enumerate(chunk_bboxes, start=1):
         await raise_if_cancelled(str(state.get("run_id") or "") or None)
+        if time.monotonic() - analysis_started > ANALYSIS_BUDGET_SECONDS:
+            # Бюджет исчерпан: оставшиеся участки фиксируются как необработанные,
+            # запуск завершается терминально, воркер освобождается.
+            failed_chunks.extend(chunk_bboxes[chunk_index - 1 :])
+            break
         if recorder is not None:
             await recorder.progress(
                 "analyst",

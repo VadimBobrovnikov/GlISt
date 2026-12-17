@@ -79,6 +79,19 @@ async def test_data_quality_failure_is_not_retried() -> None:
 
 
 @pytest.mark.asyncio
+async def test_geocoding_failure_is_not_retried() -> None:
+    """Неразрешённая территория — детерминированная ошибка: повторов нет."""
+    state = _state(attempt_count=0)
+    failure = dict(state["context"]["analysis_failure"])
+    failure["stage"] = "geocoding"
+    state["context"]["analysis_failure"] = failure
+    update = await validator_node(state)
+    assert update["attempt_count"] == 1
+    merged = {**state, **update}
+    assert route_after_validator(merged) != "analyst"
+
+
+@pytest.mark.asyncio
 async def test_instrument_measures_validator_duration() -> None:
     """Обёртка узла пишет длительность и число вызовов в контекст."""
 

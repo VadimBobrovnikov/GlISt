@@ -188,6 +188,9 @@ _ADJECTIVE_ENDINGS: tuple[str, ...] = (
 )
 
 # Падежные окончания существительного-топонима → варианты именительного.
+# Для «-е» (предложный падеж) возможны три основы: «Тулуне» → «Тулун» (согласный),
+# «Москве» → «Москва», «Симферополе» → «Симферополь». Все варианты — гипотезы,
+# геокодер проверяет каждый и отбирает кандидата по названию/типу/родителю.
 _NOUN_ENDINGS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ы", ("а",)),
     ("и", ("ь", "я")),
@@ -195,6 +198,7 @@ _NOUN_ENDINGS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ю", ("ь", "я")),
     ("а", ("",)),
     ("я", ("ь",)),
+    ("е", ("", "а", "ь")),
 )
 
 
@@ -261,6 +265,9 @@ def toponym_variants(name: str) -> list[str]:
         candidates.append(" ".join([*head, type_nominative]))
     for noun in _noun_variants(tokens[-1]):
         candidates.append(" ".join([*tokens[:-1], noun]))
+    # «Ленинском» (прилагательное без слова «район») → «Ленинский».
+    for adjective in _adjective_variants(tokens[-1]):
+        candidates.append(" ".join([*tokens[:-1], adjective]))
     original = text.lower().replace("ё", "е")
     unique: list[str] = []
     seen = {original}
@@ -728,7 +735,7 @@ async def geocode_territory(
 
     data: list[Any] | None = None
     payload: dict[str, Any] | None = None
-    for attempt in attempts[:3]:
+    for attempt in attempts[:4]:
         search_query = f"{attempt}, {parent_search}" if parent_search else attempt
         data = await _fetch_nominatim(search_query)
         if data is None:

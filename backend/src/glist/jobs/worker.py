@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 
+from arq import func
 from arq.connections import RedisSettings
 from arq.worker import Worker as ArqWorker
 
@@ -30,10 +31,10 @@ def _redis_settings_from_env() -> RedisSettings:
 class WorkerSettings:  # pylint: disable=too-few-public-methods
     """Настройки ARQ-воркера: функции задач и параметры соединения с Redis."""
 
-    functions = [analyze_run]
+    functions = [func(analyze_run, max_tries=1, timeout=1800)]
     redis_settings = _redis_settings_from_env()
     max_jobs = 1  # Один анализ одновременно — предотвращает гонки за БД
-    job_timeout = 3600  # 1 час на выполнение одного запуска
+    job_timeout = 1800  # 30 минут: защитный предел одного запуска
     allow_abort_jobs = True  # Job.abort прерывает ожидающие и выполняющиеся задачи
 
 

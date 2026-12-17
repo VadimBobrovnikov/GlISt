@@ -57,6 +57,7 @@ from glist.agents.researcher import researcher_node
 from glist.agents.stages import get_stage_recorder
 from glist.scenarios.grid import affine_of, target_grid, warp_mask_to_grid
 from glist.tools.change_zones import build_change_zones
+from glist.tools.period import parse_period
 from glist.tools.stac_search import search_sentinel2_scenes
 from glist.trace.timings import attach_timings, measure_operation, timings_context
 
@@ -146,6 +147,10 @@ async def _report_progress(value: float, operation: str) -> None:
 
 def parse_event_date(text: str) -> date | None:
     """Извлекает дату события из текста запроса (ISO, dd.mm.yyyy, «5 апреля 2026»)."""
+    detected = parse_period(text, today=date(2100, 12, 31))
+    event = detected.get("event_date") if isinstance(detected, dict) else None
+    if isinstance(event, str) and event:
+        return date.fromisoformat(event[:10])
     match = _DATE_ISO.search(text)
     if match is not None:
         return _safe_date(int(match.group(1)), int(match.group(2)), int(match.group(3)))

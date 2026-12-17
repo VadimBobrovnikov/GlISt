@@ -193,3 +193,43 @@ async def test_district_request_is_not_replaced_by_city(
         use_cache=False,
     )
     assert payload is None
+
+
+
+TULA = _osm_city("Тулун", "Тулун, Иркутская область, Россия", (100.5, 54.5, 100.7, 54.7))
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Тулуне", "Тулун"),
+        ("Якутске", "Якутск"),
+        ("Ханты-Мансийске", "Ханты-Мансийск"),
+        ("Москве", "Москва"),
+        ("Симферополе", "Симферополь"),
+        ("Абакане", "Абакан"),
+        ("Ленинском", "Ленинский"),
+    ],
+)
+def test_prepositional_forms_get_nominative_variants(raw: str, expected: str) -> None:
+    """Предложный падеж («-е») даёт варианты именительного падежа."""
+    assert expected in geocode.toponym_variants(raw)
+
+
+@pytest.mark.asyncio
+async def test_prepositional_city_is_resolved(monkeypatch: pytest.MonkeyPatch) -> None:
+    """«Тулуне» находит город Тулун через детерминированный вариант «Тулун»."""
+    queries: list[str] = []
+
+    async def fake_fetch(query: str) -> list[Any] | None:
+        queries.append(query)
+        if query == "Тулун":
+            return [TULA]
+        return None
+
+    monkeypatch.setattr(geocode, "_fetch_nominatim", fake_fetch)
+    payload = await geocode.geocode_territory("Тулуне", object_type="city", use_cache=False)
+    assert payload is not None
+    assert payload["name"] == "Тулун"
+    assert "Тулун" in queries
+

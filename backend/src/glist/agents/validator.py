@@ -10,17 +10,30 @@ from __future__ import annotations
 from typing import Any
 
 
-def _retry_update(attempt_no: int, category: str) -> dict[str, int]:
+def _retry_update(attempt_no: int, category: str, stage: str | None = None) -> dict[str, int]:
     """Гарантирует не более одной повторной попытки анализа.
 
     Маршрут ``validator → analyst`` разрешён только при
     ``attempt_count < 1``. Раньше счётчик никто не увеличивал, поэтому
     техническая ошибка (например, неразрешённая территория) зацикливала
     граф: Analyst → Visualizer → Validator → Analyst без завершения.
+
+    Ошибки выбора территории/геокодирования детерминированы — повторный
+    проход не поможет и лишь удерживает воркер, поэтому они не повторяются.
     """
-    if category == "analysis_error" and attempt_no < 1:
+    if category == "analysis_error" and stage not in {
+        "geocoding",
+        "territory_selection",
+        "aoi_size",
+        "input_validation",
+    } and attempt_no < 1:
         return {"attempt_count": attempt_no + 1}
+    if stage in {"geocoding", "territory_selection", "aoi_size", "input_validation"}:
+        # Повтор не поможет: расходуем бюджет повторов, чтобы маршрут
+        # validator → analyst не срабатывал.
+        return {"attempt_count": max(attempt_no, 1)}
     return {"attempt_count": attempt_no}
+
 
 
 async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
@@ -50,6 +63,7 @@ async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
     failure_category = (
         str(failure.get("category")) if isinstance(failure, dict) else None
     )
+    failure_stage = str(failure.get("stage")) if isinstance(failure, dict) else None
 
     if not change_zones:
         reasons: list[str] = []
@@ -70,7 +84,7 @@ async def validator_node(state: dict[str, Any]) -> dict[str, Any]:
                 "fixes_applied": [],
             },
             "next_agent": "finalize",
-            **_retry_update(attempt_no, category),
+            **_retry_update(attempt_no, category, failure_stage),
         }
 
     # Validate change zones - check required fields
