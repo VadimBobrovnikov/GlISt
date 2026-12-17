@@ -500,12 +500,18 @@ async def get_run_result(  # noqa: B008
                             "territory_id"
                         ),
                         ChangeZone.change_class,
-                        func.coalesce(func.sum(ChangeZone.area_km2), 0).label(
-                            "area_km2"
-                        ),
+                        # Площадь класса берётся из статистики территории:
+                        # сумма площадей строк-зон завышена на швах участков.
+                        ResultTerritory.retained_area_km2,
+                        ResultTerritory.lost_area_km2,
+                        ResultTerritory.new_area_km2,
                         func.coalesce(
                             func.sum(func.ST_NumGeometries(ChangeZone.geom)), 0
                         ).label("zones_count"),
+                    )
+                    .join(
+                        ResultTerritory,
+                        ResultTerritory.id == ChangeZone.result_territory_id,
                     )
                     .where(
                         ChangeZone.result_territory_id.in_(  # type: ignore[attr-defined]
@@ -515,6 +521,9 @@ async def get_run_result(  # noqa: B008
                     .group_by(
                         ChangeZone.result_territory_id,
                         ChangeZone.change_class,
+                        ResultTerritory.retained_area_km2,
+                        ResultTerritory.lost_area_km2,
+                        ResultTerritory.new_area_km2,
                     )
                 )
             ).all()
@@ -563,7 +572,12 @@ async def get_run_result(  # noqa: B008
         change_class = str(row.change_class)
         if change_class not in aggregate_stats:
             continue
-        area_km2 = float(row.area_km2 or 0)
+        area_km2 = {
+            "retained": row.retained_area_km2,
+            "lost": row.lost_area_km2,
+            "new": row.new_area_km2,
+        }.get(change_class)
+        area_km2 = float(area_km2 or 0)
         zones_count = int(row.zones_count or 0)
         aggregate_stats[change_class]["areaKm2"] += area_km2
         aggregate_stats[change_class]["zonesCount"] += zones_count
